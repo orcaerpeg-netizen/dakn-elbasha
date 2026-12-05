@@ -24532,6 +24532,7 @@ export namespace Prisma {
     quantity: number | null
     status: string | null
     receivedBy: string | null
+    receivedAt: Date | null
     dispatchedBy: string | null
     notes: string | null
     createdAt: Date | null
@@ -24546,6 +24547,7 @@ export namespace Prisma {
     quantity: number | null
     status: string | null
     receivedBy: string | null
+    receivedAt: Date | null
     dispatchedBy: string | null
     notes: string | null
     createdAt: Date | null
@@ -24560,6 +24562,7 @@ export namespace Prisma {
     quantity: number
     status: number
     receivedBy: number
+    receivedAt: number
     dispatchedBy: number
     notes: number
     createdAt: number
@@ -24584,6 +24587,7 @@ export namespace Prisma {
     quantity?: true
     status?: true
     receivedBy?: true
+    receivedAt?: true
     dispatchedBy?: true
     notes?: true
     createdAt?: true
@@ -24598,6 +24602,7 @@ export namespace Prisma {
     quantity?: true
     status?: true
     receivedBy?: true
+    receivedAt?: true
     dispatchedBy?: true
     notes?: true
     createdAt?: true
@@ -24612,6 +24617,7 @@ export namespace Prisma {
     quantity?: true
     status?: true
     receivedBy?: true
+    receivedAt?: true
     dispatchedBy?: true
     notes?: true
     createdAt?: true
@@ -24713,6 +24719,7 @@ export namespace Prisma {
     quantity: number
     status: string
     receivedBy: string | null
+    receivedAt: Date | null
     dispatchedBy: string
     notes: string | null
     createdAt: Date
@@ -24746,6 +24753,7 @@ export namespace Prisma {
     quantity?: boolean
     status?: boolean
     receivedBy?: boolean
+    receivedAt?: boolean
     dispatchedBy?: boolean
     notes?: boolean
     createdAt?: boolean
@@ -24762,6 +24770,7 @@ export namespace Prisma {
     quantity?: boolean
     status?: boolean
     receivedBy?: boolean
+    receivedAt?: boolean
     dispatchedBy?: boolean
     notes?: boolean
     createdAt?: boolean
@@ -24778,6 +24787,7 @@ export namespace Prisma {
     quantity?: boolean
     status?: boolean
     receivedBy?: boolean
+    receivedAt?: boolean
     dispatchedBy?: boolean
     notes?: boolean
     createdAt?: boolean
@@ -24794,12 +24804,13 @@ export namespace Prisma {
     quantity?: boolean
     status?: boolean
     receivedBy?: boolean
+    receivedAt?: boolean
     dispatchedBy?: boolean
     notes?: boolean
     createdAt?: boolean
   }
 
-  export type StockTransferOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "transferNumber" | "productId" | "fromLocation" | "toBranchId" | "quantity" | "status" | "receivedBy" | "dispatchedBy" | "notes" | "createdAt", ExtArgs["result"]["stockTransfer"]>
+  export type StockTransferOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "transferNumber" | "productId" | "fromLocation" | "toBranchId" | "quantity" | "status" | "receivedBy" | "receivedAt" | "dispatchedBy" | "notes" | "createdAt", ExtArgs["result"]["stockTransfer"]>
   export type StockTransferInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     product?: boolean | ProductDefaultArgs<ExtArgs>
     toBranch?: boolean | BranchDefaultArgs<ExtArgs>
@@ -24828,6 +24839,7 @@ export namespace Prisma {
       quantity: number
       status: string
       receivedBy: string | null
+      receivedAt: Date | null
       dispatchedBy: string
       notes: string | null
       createdAt: Date
@@ -25264,6 +25276,7 @@ export namespace Prisma {
     readonly quantity: FieldRef<"StockTransfer", 'Int'>
     readonly status: FieldRef<"StockTransfer", 'String'>
     readonly receivedBy: FieldRef<"StockTransfer", 'String'>
+    readonly receivedAt: FieldRef<"StockTransfer", 'DateTime'>
     readonly dispatchedBy: FieldRef<"StockTransfer", 'String'>
     readonly notes: FieldRef<"StockTransfer", 'String'>
     readonly createdAt: FieldRef<"StockTransfer", 'DateTime'>
@@ -38897,6 +38910,7 @@ export namespace Prisma {
     quantity: 'quantity',
     status: 'status',
     receivedBy: 'receivedBy',
+    receivedAt: 'receivedAt',
     dispatchedBy: 'dispatchedBy',
     notes: 'notes',
     createdAt: 'createdAt'
@@ -41188,6 +41202,7 @@ export namespace Prisma {
     quantity?: IntFilter<"StockTransfer"> | number
     status?: StringFilter<"StockTransfer"> | string
     receivedBy?: StringNullableFilter<"StockTransfer"> | string | null
+    receivedAt?: DateTimeNullableFilter<"StockTransfer"> | Date | string | null
     dispatchedBy?: StringFilter<"StockTransfer"> | string
     notes?: StringNullableFilter<"StockTransfer"> | string | null
     createdAt?: DateTimeFilter<"StockTransfer"> | Date | string
@@ -41204,6 +41219,7 @@ export namespace Prisma {
     quantity?: SortOrder
     status?: SortOrder
     receivedBy?: SortOrderInput | SortOrder
+    receivedAt?: SortOrderInput | SortOrder
     dispatchedBy?: SortOrder
     notes?: SortOrderInput | SortOrder
     createdAt?: SortOrder
@@ -41223,6 +41239,7 @@ export namespace Prisma {
     quantity?: IntFilter<"StockTransfer"> | number
     status?: StringFilter<"StockTransfer"> | string
     receivedBy?: StringNullableFilter<"StockTransfer"> | string | null
+    receivedAt?: DateTimeNullableFilter<"StockTransfer"> | Date | string | null
     dispatchedBy?: StringFilter<"StockTransfer"> | string
     notes?: StringNullableFilter<"StockTransfer"> | string | null
     createdAt?: DateTimeFilter<"StockTransfer"> | Date | string
@@ -41239,6 +41256,7 @@ export namespace Prisma {
     quantity?: SortOrder
     status?: SortOrder
     receivedBy?: SortOrderInput | SortOrder
+    receivedAt?: SortOrderInput | SortOrder
     dispatchedBy?: SortOrder
     notes?: SortOrderInput | SortOrder
     createdAt?: SortOrder
@@ -41261,6 +41279,7 @@ export namespace Prisma {
     quantity?: IntWithAggregatesFilter<"StockTransfer"> | number
     status?: StringWithAggregatesFilter<"StockTransfer"> | string
     receivedBy?: StringNullableWithAggregatesFilter<"StockTransfer"> | string | null
+    receivedAt?: DateTimeNullableWithAggregatesFilter<"StockTransfer"> | Date | string | null
     dispatchedBy?: StringWithAggregatesFilter<"StockTransfer"> | string
     notes?: StringNullableWithAggregatesFilter<"StockTransfer"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"StockTransfer"> | Date | string
@@ -44834,6 +44853,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -44850,6 +44870,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -44862,6 +44883,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -44878,6 +44900,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -44892,6 +44915,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -44904,6 +44928,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -44918,6 +44943,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -48070,6 +48096,7 @@ export namespace Prisma {
     quantity?: SortOrder
     status?: SortOrder
     receivedBy?: SortOrder
+    receivedAt?: SortOrder
     dispatchedBy?: SortOrder
     notes?: SortOrder
     createdAt?: SortOrder
@@ -48088,6 +48115,7 @@ export namespace Prisma {
     quantity?: SortOrder
     status?: SortOrder
     receivedBy?: SortOrder
+    receivedAt?: SortOrder
     dispatchedBy?: SortOrder
     notes?: SortOrder
     createdAt?: SortOrder
@@ -48102,6 +48130,7 @@ export namespace Prisma {
     quantity?: SortOrder
     status?: SortOrder
     receivedBy?: SortOrder
+    receivedAt?: SortOrder
     dispatchedBy?: SortOrder
     notes?: SortOrder
     createdAt?: SortOrder
@@ -51431,6 +51460,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -51445,6 +51475,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -52317,6 +52348,7 @@ export namespace Prisma {
     quantity?: IntFilter<"StockTransfer"> | number
     status?: StringFilter<"StockTransfer"> | string
     receivedBy?: StringNullableFilter<"StockTransfer"> | string | null
+    receivedAt?: DateTimeNullableFilter<"StockTransfer"> | Date | string | null
     dispatchedBy?: StringFilter<"StockTransfer"> | string
     notes?: StringNullableFilter<"StockTransfer"> | string | null
     createdAt?: DateTimeFilter<"StockTransfer"> | Date | string
@@ -54389,6 +54421,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -54403,6 +54436,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -57464,6 +57498,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -58294,6 +58329,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -58308,6 +58344,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -58321,6 +58358,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -59461,6 +59499,7 @@ export namespace Prisma {
     quantity: number
     status?: string
     receivedBy?: string | null
+    receivedAt?: Date | string | null
     dispatchedBy?: string
     notes?: string | null
     createdAt?: Date | string
@@ -59529,6 +59568,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -59543,6 +59583,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -59556,6 +59597,7 @@ export namespace Prisma {
     quantity?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     receivedBy?: NullableStringFieldUpdateOperationsInput | string | null
+    receivedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     dispatchedBy?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string

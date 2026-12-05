@@ -438,19 +438,20 @@ model StockPurchase {
 // 17. CENTRAL WAREHOUSE: TRANSFERS & DISPATCH (التحويلات وصرف الفروع)
 // ----------------------------------------------------
 model StockTransfer {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   transferNumber String // e.g. "TRF-2026-001"
   productId      String
-  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  fromLocation   String   @default("المخزن الرئيسي")
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  fromLocation   String    @default("المخزن الرئيسي")
   toBranchId     String
-  toBranch       Branch   @relation(fields: [toBranchId], references: [id], onDelete: Cascade)
+  toBranch       Branch    @relation(fields: [toBranchId], references: [id], onDelete: Cascade)
   quantity       Int // الكمية المحولة
-  status         String   @default("COMPLETED") // PENDING, COMPLETED, CANCELLED
+  status         String    @default("PENDING_RECEIPT") // PENDING_RECEIPT, COMPLETED, CANCELLED
   receivedBy     String? // اسم مستلم الفرع (الكاشير أو المدير)
-  dispatchedBy   String   @default("مسئول المخزن العام")
+  receivedAt     DateTime? // وقت تأكيد استلام الكاشير
+  dispatchedBy   String    @default("مسئول المخزن العام")
   notes          String?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime  @default(now())
 }
 
 // ----------------------------------------------------

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sendPushNotifications } from "@/lib/push";
 
 // Function to generate unique Barcode (format: DKN-XXXXXX)
 async function generateUniqueBarcode(): Promise<string> {
@@ -97,15 +98,38 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, purchases });
     }
 
-    // 4. GET TRANSFERS FROM CENTRAL WAREHOUSE TO BRANCHES
+    // 4. GET TRANSFERS FROM CENTRAL WAREHOUSE TO BRANCHES (supports branchId & status filters)
     if (action === "get_transfers") {
+      const statusParam = searchParams.get("status");
+      const trfWhere: any = {};
+      if (branchId && branchId !== "ALL") {
+        trfWhere.toBranchId = branchId;
+      }
+      if (statusParam && statusParam !== "ALL") {
+        trfWhere.status = statusParam.includes(",")
+          ? { in: statusParam.split(",") }
+          : statusParam;
+      }
+
       const transfers = await prisma.stockTransfer.findMany({
+        where: trfWhere,
         include: {
-          product: { select: { id: true, nameAr: true, barcode: true, unit: true, usageType: true } },
+          product: {
+            select: {
+              id: true,
+              nameAr: true,
+              barcode: true,
+              unit: true,
+              usageType: true,
+              price: true,
+              image: true,
+              category: true,
+            },
+          },
           toBranch: { select: { id: true, name: true, code: true } },
         },
         orderBy: { createdAt: "desc" },
-        take: 100,
+        take: 200,
       });
       return NextResponse.json({ success: true, transfers });
     }
@@ -241,23 +265,34 @@ export async function POST(req: Request) {
       }
 
       let finalBarcode = barcode ? barcode.trim() : null;
+      const effectiveBarcodeType = barcodeType === "EXISTING" ? "EXISTING" : "AUTO";
 
-      // Handle auto barcode generation if requested and not provided
-      if (barcodeType === "AUTO" && (!finalBarcode || finalBarcode === "")) {
+      // Handle auto vs existing factory barcode
+      if (effectiveBarcodeType === "AUTO" && (!finalBarcode || finalBarcode === "")) {
         finalBarcode = await generateUniqueBarcode();
+      } else if (effectiveBarcodeType === "EXISTING" && (!finalBarcode || finalBarcode === "")) {
+        return NextResponse.json(
+          { success: false, error: "يرجى مسح باركود المصنع بالإسكانر أو اختيار التوليد التلقائي" },
+          { status: 400 }
+        );
       }
 
-      // Check if barcode conflicts with another product
+      // Check if barcode conflicts within the same scope (central catalog vs branch inventory)
       if (finalBarcode) {
         const duplicate = await prisma.product.findFirst({
           where: {
             barcode: finalBarcode,
+            branchId: branchId || null,
             ...(id ? { NOT: { id } } : {}),
           },
         });
         if (duplicate) {
           return NextResponse.json(
-            { success: false, error: `الباركود [${finalBarcode}] مسجل بالفعل للصنف (${duplicate.nameAr})` },
+            {
+              success: false,
+              error: `الباركود [${finalBarcode}] مسجل بالفعل للصنف (${duplicate.nameAr})`,
+              existingProduct: duplicate,
+            },
             { status: 400 }
           );
         }
@@ -378,65 +413,230 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, purchase });
     }
 
-    // 3. TRANSFER FROM CENTRAL WAREHOUSE TO BRANCH (تحويل وصرف للفروع)
-    if (action === "transfer") {
-      const {
-        productId,
-        toBranchId,
-        quantity,
-        dispatchedBy,
-        receivedBy,
-        notes,
-      } = body;
+    // 3. DISPATCH BATCH / SINGLE TRANSFER TO BRANCH (Creates PENDING_RECEIPT list for Branch Cashier!)
+    if (action === "dispatch_batch" || action === "transfer") {
+      const { toBranchId, dispatchedBy, notes, items, productId, quantity } = body;
 
-      const qty = Number(quantity || 0);
-      if (!productId || !toBranchId || qty <= 0) {
-        return NextResponse.json({ success: false, error: "يرجى تحديد الصنف والفرع والكمية المراد تحويلها" }, { status: 400 });
-      }
+      const normalizedItems: Array<{ productId: string; quantity: number }> =
+        Array.isArray(items) && items.length > 0
+          ? items.map((it: any) => ({
+              productId: String(it.productId || ""),
+              quantity: Number(it.quantity || 0),
+            }))
+          : productId
+          ? [{ productId: String(productId), quantity: Number(quantity || 0) }]
+          : [];
 
-      const product = await prisma.product.findUnique({ where: { id: productId } });
-      if (!product) {
-        return NextResponse.json({ success: false, error: "الصنف غير موجود" }, { status: 404 });
-      }
-
-      if (product.centralStockQty < qty) {
+      if (!toBranchId || normalizedItems.length === 0 || normalizedItems.some((i) => !i.productId || i.quantity <= 0)) {
         return NextResponse.json(
-          {
-            success: false,
-            error: `الرصيد المتاح بالمخزن العام (${product.centralStockQty} ${product.unit}) لا يكفي لتحويل كمية (${qty})`,
-          },
+          { success: false, error: "يرجى تحديد الفرع المستلم وإضافة صنف واحد على الأقل بكمية صحيحة" },
           { status: 400 }
         );
       }
 
-      const transferNum = `TRF-${Date.now().toString().slice(-6)}`;
+      const branch = await prisma.branch.findUnique({ where: { id: toBranchId } });
+      if (!branch) {
+        return NextResponse.json({ success: false, error: "الفرع المستلم غير موجود" }, { status: 404 });
+      }
 
-      // 1. Create transfer record
-      const transfer = await prisma.stockTransfer.create({
-        data: {
-          transferNumber: transferNum,
-          productId,
-          toBranchId,
-          quantity: qty,
-          status: "COMPLETED",
-          dispatchedBy: dispatchedBy || "مسئول المخزن العام",
-          receivedBy: receivedBy || "كاشير / مدير الفرع",
-          notes: notes || null,
-        },
-        include: { product: true, toBranch: true },
+      const transferNum = `DSP-${Date.now().toString().slice(-6)}`;
+
+      const createdTransfers = await prisma.$transaction(async (tx) => {
+        const list = [];
+        for (const row of normalizedItems) {
+          const product = await tx.product.findUnique({ where: { id: row.productId } });
+          if (!product) {
+            throw new Error("أحد الأصناف المحددة غير موجود بالمخزن");
+          }
+          if (product.centralStockQty < row.quantity) {
+            throw new Error(
+              `الرصيد المتاح من (${product.nameAr}) بالمخزن العام (${product.centralStockQty}) لا يكفي لصرف (${row.quantity})`
+            );
+          }
+
+          await tx.product.update({
+            where: { id: product.id },
+            data: { centralStockQty: { decrement: row.quantity } },
+          });
+
+          const trf = await tx.stockTransfer.create({
+            data: {
+              transferNumber: transferNum,
+              productId: product.id,
+              toBranchId,
+              quantity: row.quantity,
+              status: "PENDING_RECEIPT",
+              dispatchedBy: dispatchedBy || "مسئول المخزن العام",
+              receivedBy: null,
+              receivedAt: null,
+              notes: notes?.trim() || null,
+            },
+            include: { product: true, toBranch: true },
+          });
+          list.push(trf);
+        }
+        return list;
       });
 
-      // 2. Decrement Central Warehouse & Increment Branch Stock
-      await prisma.product.update({
-        where: { id: productId },
-        data: {
-          centralStockQty: { decrement: qty },
-          stockQty: { increment: qty },
-          branchId: toBranchId, // link or associate
-        },
+      try {
+        await sendPushNotifications(
+          { branchId: toBranchId },
+          {
+            title: `📦 شحنة واردة من المخزن (#${transferNum})`,
+            body: `تم إرسال ${createdTransfers.length} صنف إلى ${branch.name} — يرجى مراجعتها وتأكيد الاستلام من شاشة الكاشير.`,
+            url: "/pos",
+            tag: `warehouse-dispatch-${transferNum}`,
+          }
+        );
+      } catch {}
+
+      return NextResponse.json({
+        success: true,
+        transferNumber: transferNum,
+        transfers: createdTransfers,
+        transfer: createdTransfers[0],
+        message: `🚚 تم إرسال قائمة الاستلام (#${transferNum}) بعدد (${createdTransfers.length}) صنف لكاشير ${branch.name} للمراجعة والتأكيد!`,
+      });
+    }
+
+    // 3.1 CASHIER CONFIRM RECEIPT OF DISPATCHED ITEMS AT BRANCH
+    if (action === "confirm_branch_receipt") {
+      const { transferIds, transferNumber, branchId, receivedBy } = body;
+
+      const whereClause: any = { status: "PENDING_RECEIPT" };
+      if (branchId && branchId !== "ALL") whereClause.toBranchId = branchId;
+      if (Array.isArray(transferIds) && transferIds.length > 0) {
+        whereClause.id = { in: transferIds };
+      } else if (transferNumber) {
+        whereClause.transferNumber = transferNumber;
+      } else {
+        return NextResponse.json({ success: false, error: "يرجى تحديد الأصناف أو رقم الإذن المراد استلامه" }, { status: 400 });
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const pending = await tx.stockTransfer.findMany({
+          where: whereClause,
+          include: { product: true },
+        });
+
+        if (pending.length === 0) {
+          throw new Error("لا توجد أصناف معلقة للاستلام أو تم استلامها مسبقاً");
+        }
+
+        const confirmer = receivedBy?.trim() || "كاشير الفرع";
+        const now = new Date();
+
+        for (const trf of pending) {
+          await tx.stockTransfer.update({
+            where: { id: trf.id },
+            data: {
+              status: "COMPLETED",
+              receivedBy: confirmer,
+              receivedAt: now,
+            },
+          });
+
+          const src = trf.product;
+          if (!src) continue;
+
+          if (src.branchId === trf.toBranchId) {
+            await tx.product.update({
+              where: { id: src.id },
+              data: { stockQty: { increment: trf.quantity } },
+            });
+          } else {
+            const matchConditions: any[] = [{ nameAr: src.nameAr }];
+            if (src.barcode) matchConditions.unshift({ barcode: src.barcode });
+
+            const existingBranchCopy = await tx.product.findFirst({
+              where: {
+                branchId: trf.toBranchId,
+                isActive: true,
+                OR: matchConditions,
+              },
+            });
+
+            if (existingBranchCopy) {
+              await tx.product.update({
+                where: { id: existingBranchCopy.id },
+                data: {
+                  stockQty: { increment: trf.quantity },
+                  price: src.price,
+                  costPrice: src.costPrice,
+                  usageType: src.usageType,
+                  unit: src.unit,
+                  category: src.category,
+                  image: src.image,
+                },
+              });
+            } else {
+              await tx.product.create({
+                data: {
+                  branchId: trf.toBranchId,
+                  nameAr: src.nameAr,
+                  category: src.category,
+                  price: src.price,
+                  costPrice: src.costPrice,
+                  stockQty: trf.quantity,
+                  centralStockQty: 0,
+                  minStockAlert: src.minStockAlert,
+                  image: src.image,
+                  barcode: src.barcode,
+                  barcodeType: src.barcodeType,
+                  usageType: src.usageType,
+                  unit: src.unit,
+                  consumptionRule: src.consumptionRule,
+                  estimatedUsesPerUnit: src.estimatedUsesPerUnit,
+                  isActive: true,
+                },
+              });
+            }
+          }
+        }
+
+        return pending.length;
       });
 
-      return NextResponse.json({ success: true, transfer });
+      return NextResponse.json({
+        success: true,
+        receivedCount: result,
+        message: `✅ تم فحص واستلام (${result}) صنف وإضافتها لرصيد الفرع بنجاح!`,
+      });
+    }
+
+    // 3.2 CANCEL PENDING TRANSFER & RESTORE CENTRAL STOCK
+    if (action === "cancel_transfer") {
+      const { transferId } = body;
+      if (!transferId) {
+        return NextResponse.json({ success: false, error: "معرف التحويل مطلوب" }, { status: 400 });
+      }
+
+      await prisma.$transaction(async (tx) => {
+        const trf = await tx.stockTransfer.findUnique({ where: { id: transferId } });
+        if (!trf || trf.status !== "PENDING_RECEIPT") {
+          throw new Error("لا يمكن إلغاء هذا التحويل لأنه تم استلامه أو إلغاؤه مسبقاً");
+        }
+        await tx.product.update({
+          where: { id: trf.productId },
+          data: { centralStockQty: { increment: trf.quantity } },
+        });
+        await tx.stockTransfer.update({
+          where: { id: transferId },
+          data: { status: "CANCELLED" },
+        });
+      });
+
+      return NextResponse.json({ success: true, message: "↩️ تم إلغاء التحويل وإرجاع الكمية للمخزن المركزي" });
+    }
+
+    // 3.3 DELETE PRODUCT (and optionally matching branch copies if central product deleted)
+    if (action === "delete_product") {
+      const { productId } = body;
+      if (!productId) {
+        return NextResponse.json({ success: false, error: "معرف الصنف مطلوب" }, { status: 400 });
+      }
+      await prisma.product.delete({ where: { id: productId } });
+      return NextResponse.json({ success: true, message: "🗑️ تم حذف الصنف من المخزن بنجاح" });
     }
 
     // 4. SMART MATERIAL CONSUMPTION (استهلاك خامات يدوي أو فتح عبوة على محطة العمل)
@@ -516,6 +716,20 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ success: false, error: "إجراء غير معروف" }, { status: 400 });
+  } catch (error: any) {
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ success: false, error: "معرف الصنف مطلوب" }, { status: 400 });
+    }
+    await prisma.product.delete({ where: { id } });
+    return NextResponse.json({ success: true, message: "🗑️ تم حذف الصنف من المخزن بنجاح" });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

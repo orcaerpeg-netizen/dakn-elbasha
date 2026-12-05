@@ -13,10 +13,13 @@ export async function GET(req: Request) {
       where.isActive = true;
     }
     if (branchId && branchId !== "ALL") {
-      where.OR = [{ branchId }, { branchId: null }];
+      where.OR = [{ branchId }, { branchId: null, stockQty: { gt: 0 } }];
     }
     if (category && category !== "ALL") {
       where.category = category;
+    }
+    if (!searchParams.get("includeConsumables")) {
+      where.usageType = "RETAIL";
     }
 
     const products = await prisma.product.findMany({

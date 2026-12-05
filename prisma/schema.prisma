@@ -446,8 +446,9 @@ model StockTransfer {
   toBranchId     String
   toBranch       Branch    @relation(fields: [toBranchId], references: [id], onDelete: Cascade)
   quantity       Int       // الكمية المحولة
-  status         String    @default("COMPLETED") // PENDING, COMPLETED, CANCELLED
+  status         String    @default("PENDING_RECEIPT") // PENDING_RECEIPT, COMPLETED, CANCELLED
   receivedBy     String?   // اسم مستلم الفرع (الكاشير أو المدير)
+  receivedAt     DateTime? // وقت تأكيد استلام الكاشير
   dispatchedBy   String    @default("مسئول المخزن العام")
   notes          String?
   createdAt      DateTime  @default(now())

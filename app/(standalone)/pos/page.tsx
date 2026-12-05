@@ -36,6 +36,8 @@ import {
   Eye,
   Check,
   Coffee,
+  Package,
+  Truck,
 } from "lucide-react";
 import QRCode from "qrcode";
 import { generateCode128Svg } from "@/lib/barcode-svg";
@@ -314,9 +316,16 @@ export default function CashierPosPage() {
   const [checkoutCustomerName, setCheckoutCustomerName] = useState<string>("");
   const [checkoutCustomerPhone, setCheckoutCustomerPhone] = useState<string>("");
 
-  // Barcode Gun Scanner State for Cashier POS
+  // Barcode Gun & Name Search State for Cashier POS
   const [posBarcodeInput, setPosBarcodeInput] = useState<string>("");
   const posBarcodeInputRef = useRef<HTMLInputElement>(null);
+
+  // Incoming Warehouse Dispatches & Cashier Verification Checklist State
+  const [pendingTransfers, setPendingTransfers] = useState<any[]>([]);
+  const [showIncomingStockModal, setShowIncomingStockModal] = useState<boolean>(false);
+  const [checkedTransferIds, setCheckedTransferIds] = useState<Record<string, boolean>>({});
+  const [confirmingBatchNum, setConfirmingBatchNum] = useState<string | null>(null);
+  const prevPendingTransfersRef = useRef<number>(-1);
 
   // Attendance Punch State
   const [isCheckedIn, setIsCheckedIn] = useState<boolean>(false);
@@ -488,25 +497,27 @@ export default function CashierPosPage() {
     if (isFetchingRef.current) return;
     // Pause polling if tab is hidden or modal is open to eliminate any UI lag or database lock
     if (typeof document !== "undefined" && document.hidden) return;
-    if (showReceiptModal || showCloseShiftModal || showAdmitModal || showTreasuryModal || showAdvanceModal || showCancelRequestModal || showPrepayModal || showAddonModal || showTicketHistoryModal) return;
+    if (showReceiptModal || showCloseShiftModal || showAdmitModal || showTreasuryModal || showAdvanceModal || showCancelRequestModal || showPrepayModal || showAddonModal || showTicketHistoryModal || showIncomingStockModal) return;
 
     try {
       isFetchingRef.current = true;
       const bq = activeBranchId || "ALL";
-      const [resT, resSpec, resPrepaid, resBk, resApp] = await Promise.all([
+      const [resT, resSpec, resPrepaid, resBk, resApp, resTrf] = await Promise.all([
         fetch(`/api/tickets?branchId=${bq}&activeOnly=true`, { cache: "no-store" }),
         fetch(`/api/specialists?branchId=${bq}`, { cache: "no-store" }),
         fetch(`/api/tickets?branchId=${bq}&status=COMPLETED&limit=40`, { cache: "no-store" }),
         fetch(`/api/bookings?branchId=${bq}`, { cache: "no-store" }),
         fetch(`/api/approvals?branchId=${bq}&status=PENDING,APPROVED,MODIFIED,REJECTED`, { cache: "no-store" }),
+        fetch(`/api/warehouse?action=get_transfers&branchId=${bq}&status=PENDING_RECEIPT`, { cache: "no-store" }),
       ]);
 
-      const [dataT, dataSpec, dataPrepaid, dataBk, dataApp] = await Promise.all([
+      const [dataT, dataSpec, dataPrepaid, dataBk, dataApp, dataTrf] = await Promise.all([
         resT.json(),
         resSpec.json(),
         resPrepaid.json(),
         resBk.json(),
         resApp.json().catch(() => ({ success: false })),
+        resTrf.json().catch(() => ({ success: false })),
       ]);
 
       if (dataT.success && dataT.tickets) {
@@ -544,6 +555,15 @@ export default function CashierPosPage() {
           showToast("info", "🔔 وصلك رد جديد من الأربعة الكبار على طلب معلق!");
         }
         prevApprovalDecidedRef.current = decidedCount;
+      }
+      if (dataTrf?.success && Array.isArray(dataTrf.transfers)) {
+        setPendingTransfers(dataTrf.transfers);
+        const cnt = dataTrf.transfers.length;
+        if (prevPendingTransfersRef.current !== -1 && cnt > prevPendingTransfersRef.current) {
+          playAttendanceChime();
+          showToast("info", `📦 وصلتك لستة أصناف جديدة من المخزن المركزي (${cnt} صنف) للمراجعة والاستلام!`);
+        }
+        prevPendingTransfersRef.current = cnt;
       }
     } catch (e) {
       console.error("Dynamic POS fetch error:", e);
@@ -1074,18 +1094,19 @@ export default function CashierPosPage() {
     }
   };
 
-  // Scan Barcode with Laser Gun and Add Product to Ticket
+  // Scan Barcode OR Search by Name and Add Product to Ticket
   const handleScanBarcodeInPos = async (code: string) => {
     const cleanCode = code.trim();
     if (!cleanCode) return;
+    const lower = cleanCode.toLowerCase();
 
-    // Search in retailProducts by barcode
-    const foundProduct = retailProducts.find(
-      (p) => p.barcode && p.barcode.trim().toLowerCase() === cleanCode.toLowerCase()
-    );
+    // Exact barcode match first, then partial name match (for broken scanner fallback)
+    const foundProduct =
+      filteredProducts.find((p) => p.barcode && p.barcode.trim().toLowerCase() === lower) ||
+      filteredProducts.find((p) => p.nameAr?.toLowerCase().includes(lower));
 
     if (!foundProduct) {
-      showToast("error", `⚠️ هذا الباركود [${cleanCode}] غير مسجل بأي منتج في المنظومة!`);
+      showToast("error", `⚠️ لا يوجد منتج متاح مطابق لـ [${cleanCode}] في رصيد الفرع!`);
       setPosBarcodeInput("");
       return;
     }
@@ -1103,11 +1124,44 @@ export default function CashierPosPage() {
     }
 
     await handleAddRetailProduct(foundProduct);
-    showToast("success", `✅ تم مسح وإضافة (${foundProduct.nameAr}) لسلة العميل بنجاح! 🛒`);
+    showToast("success", `✅ تم إضافة (${foundProduct.nameAr}) لسلة العميل بنجاح! 🛒`);
     setPosBarcodeInput("");
     setTimeout(() => {
       posBarcodeInputRef.current?.focus();
     }, 100);
+  };
+
+  // Cashier Confirms Receipt of Verified Warehouse Batch
+  const handleConfirmWarehouseBatch = async (transferNumber: string, batchItems: any[]) => {
+    const verifiedIds = batchItems.filter((it) => checkedTransferIds[it.id]).map((it) => it.id);
+    if (verifiedIds.length === 0) {
+      showToast("error", "يرجى التشييك (وضع علامة ✓) على الأصناف التي تم استلامها ومراجعتها أولاً");
+      return;
+    }
+    try {
+      setConfirmingBatchNum(transferNumber);
+      const res = await fetch("/api/warehouse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "confirm_branch_receipt",
+          transferIds: verifiedIds,
+          branchId: activeBranchId,
+          receivedBy: currentUser?.name || "كاشير الفرع",
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast("success", data.message || "✅ تم تأكيد استلام الأصناف وإضافتها لرصيد الفرع بنجاح!");
+        await fetchPosData();
+      } else {
+        showToast("error", data.error || "تعذر تأكيد الاستلام");
+      }
+    } catch {
+      showToast("error", "تعذر الاتصال بالخادم");
+    } finally {
+      setConfirmingBatchNum(null);
+    }
   };
 
   // Open Quick Direct Retail Ticket (Walk-in Customer Buying Retail — Cashier Only, No Specialist Commission)
@@ -2329,12 +2383,22 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
     ? specialists.filter((s) => s.branchId === activeBranchId || (daknBranch && s.branchId === daknBranch.id))
     : specialists;
 
-  // Filtered Products by Branch
+  // Filtered Retail Products by Branch (only RETAIL items; Consumables stay in supplies)
+  const branchRetailProducts = retailProducts.filter((p) => p.usageType !== "CONSUMABLE");
   const filteredProducts = isWomenTheme
-    ? retailProducts.filter((p) => p.branchId === activeBranchId || (hammamBranch && p.branchId === hammamBranch.id))
+    ? branchRetailProducts.filter((p) => p.branchId === activeBranchId || (hammamBranch && p.branchId === hammamBranch.id))
     : isMenTheme
-    ? retailProducts.filter((p) => p.branchId === activeBranchId || (daknBranch && p.branchId === daknBranch.id) || !p.branchId)
-    : retailProducts;
+    ? branchRetailProducts.filter((p) => p.branchId === activeBranchId || (daknBranch && p.branchId === daknBranch.id) || (!p.branchId && p.stockQty > 0))
+    : branchRetailProducts;
+
+  const posSearchMatches = posBarcodeInput.trim()
+    ? filteredProducts
+        .filter((p) => {
+          const q = posBarcodeInput.trim().toLowerCase();
+          return p.nameAr?.toLowerCase().includes(q) || p.barcode?.toLowerCase().includes(q);
+        })
+        .slice(0, 6)
+    : [];
 
   // Calculate live checkout total
   const rawTotal = (selectedTicket?.servicesTotal || 0) + (selectedTicket?.retailTotal || 0);
@@ -2553,6 +2617,22 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
             </button>
 
             <button
+              type="button"
+              onClick={() => setShowIncomingStockModal(true)}
+              className={`py-1.5 px-3 rounded-xl text-xs font-black transition flex items-center gap-1.5 border shadow-sm whitespace-nowrap shrink-0 cursor-pointer ${
+                pendingTransfers.length > 0
+                  ? "bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400 text-emerald-200 animate-pulse"
+                  : "bg-white/5 hover:bg-white/10 border-white/10 text-slate-300"
+              }`}
+              title="استلام ومراجعة المنتجات وخامات التشغيل الواردة من المخزن المركزي"
+            >
+              <Package className="w-3.5 h-3.5 text-emerald-400" />
+              <span>
+                استلام مخزن 📦{pendingTransfers.length > 0 ? ` (${pendingTransfers.length})` : ""}
+              </span>
+            </button>
+
+            <button
               onClick={handleOpenTreasuryModal}
               className="py-1.5 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
               title="عرض إيراد اليوم والخزنة والدرج"
@@ -2721,6 +2801,34 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                   );
                 })}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* INCOMING WAREHOUSE STOCK RECEIPT ALERT STRIP */}
+      {pendingTransfers.length > 0 && (
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 no-print">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-950/90 via-[#0d1f18] to-amber-950/80 border-2 border-emerald-500/50 shadow-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300 shrink-0">
+                <Truck className="w-5 h-5 animate-bounce" />
+              </div>
+              <div>
+                <div className="font-black text-emerald-300">
+                  📦 لستة أصناف واردة من المخزن المركزي بانتظار استلامك ({pendingTransfers.length} صنف)
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  راجع المنتجات وخامات التشغيل وشيك عليها واضغط تمام لتنزيلها في عهدة ورصيد الفرع.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowIncomingStockModal(true)}
+              className="py-2 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition shadow-lg cursor-pointer"
+            >
+              📋 فتح لستة الاستلام والمراجعة ✓
+            </button>
           </div>
         </div>
       )}
@@ -3065,10 +3173,10 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                 }}
                 placeholder={
                   selectedTicket
-                    ? `امسح الباركود لإضافته فوراً لتذكرة (${selectedTicket.customerName})...`
-                    : "اختر تذكرة عميل أولاً، أو اضغط على فاتورة بيع مباشر سريع..."
+                    ? `امسح الباركود أو ابحث باسم المنتج لتذكرة (${selectedTicket.customerName})...`
+                    : "اختر تذكرة أولاً، ثم امسح الباركود أو اكتب اسم المنتج..."
                 }
-                className="w-full py-2.5 pr-10 pl-24 rounded-2xl bg-black/90 border border-amber-500/60 text-amber-300 font-mono font-bold text-xs focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 placeholder-slate-500"
+                className="w-full py-2.5 pr-10 pl-24 rounded-2xl bg-black/90 border border-amber-500/60 text-amber-300 font-bold text-xs focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 placeholder-slate-500"
               />
               <Barcode className="w-4 h-4 text-amber-400 absolute right-3 top-1/2 -translate-y-1/2" />
               <button
@@ -3078,6 +3186,40 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
               >
                 إضافة 🛒
               </button>
+
+              {posSearchMatches.length > 0 && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-30 rounded-2xl bg-[#12121a] border border-amber-500/45 shadow-2xl overflow-hidden divide-y divide-white/5">
+                  {posSearchMatches.map((prod) => (
+                    <button
+                      key={`pos-match-${prod.id}`}
+                      type="button"
+                      disabled={!selectedTicket || prod.stockQty <= 0}
+                      onClick={async () => {
+                        if (!selectedTicket) {
+                          showToast("error", `يرجى اختيار تذكرة أولاً لإضافة (${prod.nameAr})`);
+                          return;
+                        }
+                        if (prod.stockQty <= 0) {
+                          showToast("error", `نفذ رصيد (${prod.nameAr}) من الفرع`);
+                          return;
+                        }
+                        await handleAddRetailProduct(prod);
+                        showToast("success", `✅ تم إضافة (${prod.nameAr}) للفاتورة 🛒`);
+                        setPosBarcodeInput("");
+                      }}
+                      className="w-full px-3 py-2 text-right hover:bg-amber-500/15 flex items-center justify-between gap-2 text-xs cursor-pointer disabled:opacity-40"
+                    >
+                      <div>
+                        <div className="font-bold text-white">{prod.nameAr}</div>
+                        <div className="text-[10px] font-mono text-slate-400">
+                          {prod.barcode || "بدون باركود"} • متبقي: {prod.stockQty}
+                        </div>
+                      </div>
+                      <span className="font-mono font-black text-amber-400">{prod.price} ج.م</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -5528,6 +5670,153 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
               onRefreshParent={() => fetchPosData()}
               onNotify={(type, msg) => showToast(type, msg)}
             />
+          </div>
+        </div>
+      )}
+
+      {/* 12. INCOMING WAREHOUSE RECEIPT VERIFICATION CHECKLIST MODAL */}
+      {showIncomingStockModal && (
+        <div
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-4 no-print"
+          onClick={() => setShowIncomingStockModal(false)}
+        >
+          <div
+            className="w-full max-w-2xl my-auto bg-[#12121a] border-2 border-emerald-500/45 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto relative"
+            dir="rtl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <h3 className="text-sm font-black text-white flex items-center gap-2">
+                  <Package className="w-5 h-5 text-emerald-400" />
+                  <span>لستة استلام بضاعة وخامات من المخزن المركزي</span>
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  تأكد من العدد والمطابقة ثم شيّك (✓) على كل صنف واضغط «تمام — تأكيد الاستلام».
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIncomingStockModal(false)}
+                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {pendingTransfers.length === 0 ? (
+              <div className="py-12 text-center space-y-2 text-slate-400 text-xs">
+                <div className="text-3xl">✅</div>
+                <p className="font-bold text-white">لا توجد شحنات معلقة بانتظار الاستلام في الفرع حالياً</p>
+              </div>
+            ) : (
+              (() => {
+                const grouped: Record<string, any[]> = {};
+                for (const t of pendingTransfers) {
+                  const key = t.transferNumber || t.id;
+                  if (!grouped[key]) grouped[key] = [];
+                  grouped[key].push(t);
+                }
+
+                return Object.entries(grouped).map(([batchNum, batchItems]) => {
+                  const checkedCount = batchItems.filter((it) => checkedTransferIds[it.id]).length;
+                  const allChecked = checkedCount === batchItems.length;
+                  const first = batchItems[0];
+
+                  return (
+                    <div
+                      key={`batch-${batchNum}`}
+                      className="p-4 rounded-2xl bg-black/50 border border-emerald-500/35 space-y-3 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                        <div>
+                          <span className="font-mono font-black text-amber-400">#{batchNum}</span> •{" "}
+                          <span className="text-slate-300">مرسل بواسطة: {first?.dispatchedBy}</span>
+                          {first?.notes && (
+                            <span className="block text-[10px] text-amber-300 mt-0.5">📝 {first.notes}</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextState = { ...checkedTransferIds };
+                            for (const it of batchItems) {
+                              nextState[it.id] = !allChecked;
+                            }
+                            setCheckedTransferIds(nextState);
+                          }}
+                          className="py-1 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-300 font-bold text-[11px] cursor-pointer"
+                        >
+                          {allChecked ? "إلغاء تحديد الكل" : "تحديد الكل ✓"}
+                        </button>
+                      </div>
+
+                      <div className="space-y-2">
+                        {batchItems.map((it) => {
+                          const isChecked = Boolean(checkedTransferIds[it.id]);
+                          const isConsumable = it.product?.usageType === "CONSUMABLE";
+                          return (
+                            <label
+                              key={it.id}
+                              className={`p-2.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition ${
+                                isChecked
+                                  ? "bg-emerald-500/15 border-emerald-400/60"
+                                  : "bg-black/40 border-white/10 hover:border-white/25"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(e) =>
+                                    setCheckedTransferIds((prev) => ({
+                                      ...prev,
+                                      [it.id]: e.target.checked,
+                                    }))
+                                  }
+                                  className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
+                                />
+                                <div>
+                                  <div className="font-black text-white">{it.product?.nameAr}</div>
+                                  <div className="flex items-center gap-2 mt-0.5 text-[10px]">
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded font-bold ${
+                                        isConsumable
+                                          ? "bg-cyan-500/20 text-cyan-300"
+                                          : "bg-emerald-500/20 text-emerald-300"
+                                      }`}
+                                    >
+                                      {isConsumable ? "💈 خامات تشغيل" : "🛍️ منتج للبيع"}
+                                    </span>
+                                    {it.product?.barcode && (
+                                      <span className="font-mono text-amber-300">{it.product.barcode}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="font-mono font-black text-sm text-amber-300 shrink-0">
+                                +{it.quantity} {it.product?.unit || "قطعة"}
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={checkedCount === 0 || confirmingBatchNum === batchNum}
+                        onClick={() => handleConfirmWarehouseBatch(batchNum, batchItems)}
+                        className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition shadow-lg cursor-pointer disabled:opacity-45"
+                      >
+                        {confirmingBatchNum === batchNum
+                          ? "جاري تسجيل الاستلام..."
+                          : `✅ تمام — أؤكد استلام (${checkedCount} من ${batchItems.length}) صنف وإضافتهم للفرع`}
+                      </button>
+                    </div>
+                  );
+                });
+              })()
+            )}
           </div>
         </div>
       )}

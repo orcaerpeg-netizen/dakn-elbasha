@@ -89,7 +89,7 @@ export default function CentralWarehouseTab({
   const [usageFilter, setUsageFilter] = useState<"ALL" | "RETAIL" | "CONSUMABLE">("ALL");
   const [branchFilter, setBranchFilter] = useState<string>("ALL");
 
-  // Barcode Scanners State
+  // Barcode Scanners & Live Name Search State
   const [globalBarcodeInput, setGlobalBarcodeInput] = useState("");
   const [stockInBarcodeInput, setStockInBarcodeInput] = useState("");
   const [stockInMatchedProduct, setStockInMatchedProduct] = useState<Product | null>(null);
@@ -98,6 +98,18 @@ export default function CentralWarehouseTab({
   const [transferBarcodeInput, setTransferBarcodeInput] = useState("");
   const [transferMatchedProduct, setTransferMatchedProduct] = useState<Product | null>(null);
   const transferQtyRef = useRef<HTMLInputElement>(null);
+
+  // Multi-Item Branch Dispatch Cart (قائمة الصرف والمراجعة لكاشير الفرع)
+  const [dispatchCart, setDispatchCart] = useState<Array<{ product: Product; quantity: number }>>([]);
+  const [dispatchSubmitting, setDispatchSubmitting] = useState(false);
+
+  // Add/Edit Product Refs for smooth Scanner-First Entry
+  const productBarcodeInputRef = useRef<HTMLInputElement>(null);
+  const productNameInputRef = useRef<HTMLInputElement>(null);
+
+  // Delete Confirmation Modal State
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+  const [isDeletingProduct, setIsDeletingProduct] = useState(false);
 
   // Modals
   const [showProductModal, setShowProductModal] = useState(false);
@@ -217,33 +229,37 @@ export default function CentralWarehouseTab({
     }
   };
 
-  // Global Barcode Scan (from main scanner bar)
+  // Global Barcode or Name Search (from main scanner bar)
   const handleGlobalBarcodeScan = (code: string) => {
-    const clean = code.trim();
+    const clean = code.trim().toLowerCase();
     if (!clean) return;
-    const match = allProducts.find(
-      (p) => p.barcode && p.barcode.trim().toLowerCase() === clean.toLowerCase()
+    const exactCode = masterProducts.find(
+      (p) => p.barcode && p.barcode.trim().toLowerCase() === clean
     );
-    if (match) {
-      setSelectedProductForLabel(match);
+    const nameMatch =
+      exactCode ||
+      masterProducts.find((p) => p.nameAr?.toLowerCase().includes(clean));
+
+    if (nameMatch) {
+      setSelectedProductForLabel(nameMatch);
       setSubTab("labels");
-      showToast("success", `🎯 تم العثور على (${match.nameAr}) ومطابقة الباركود! جاهز للطباعة 🖨️`);
+      showToast("success", `🎯 تم العثور على (${nameMatch.nameAr})! جاهز للطباعة أو التعديل 🖨️`);
       setGlobalBarcodeInput("");
     } else {
-      showToast("error", `⚠️ لم يتم العثور على أي صنف بالباركود [${clean}]!`);
+      showToast("error", `⚠️ لم يتم العثور على أي صنف مطابق لـ [${code.trim()}]!`);
     }
   };
 
-  // Stock-In Barcode Scan
+  // Stock-In Barcode or Name Scan
   const handleStockInBarcodeScan = (code: string, isSubmit = false) => {
-    const clean = code.trim();
+    const clean = code.trim().toLowerCase();
     if (!clean) {
       setStockInMatchedProduct(null);
       return;
     }
-    const match = allProducts.find(
-      (p) => p.barcode && p.barcode.trim().toLowerCase() === clean.toLowerCase()
-    );
+    const match =
+      masterProducts.find((p) => p.barcode && p.barcode.trim().toLowerCase() === clean) ||
+      (isSubmit ? masterProducts.find((p) => p.nameAr?.toLowerCase().includes(clean)) : undefined);
     if (match) {
       setStockInMatchedProduct(match);
       setStockInForm((prev) => ({
@@ -257,33 +273,52 @@ export default function CentralWarehouseTab({
         stockInQtyRef.current?.select();
       }
     } else if (isSubmit) {
-      showToast("info", `الباركود [${clean}] غير مسجل كصنف سابق. يمكنك تكويده بالأسفل!`);
+      showToast("info", `لم يُعثر على صنف مطابق لـ [${code.trim()}]. يمكنك إضافته كصنف جديد أولاً.`);
     }
   };
 
-  // Transfer Barcode Scan
+  // Add item into Branch Dispatch Cart
+  const addItemToDispatchCart = (prod: Product, qty = 1) => {
+    if ((prod.centralStockQty || 0) <= 0) {
+      showToast("error", `الرصيد المتاح بالمخزن العام من (${prod.nameAr}) صفر حالياً!`);
+      return;
+    }
+    setDispatchCart((prev) => {
+      const idx = prev.findIndex((item) => item.product.id === prod.id);
+      if (idx >= 0) {
+        const nextQty = Math.min(prod.centralStockQty, prev[idx].quantity + qty);
+        const copy = [...prev];
+        copy[idx] = { ...copy[idx], quantity: nextQty };
+        return copy;
+      }
+      return [...prev, { product: prod, quantity: Math.min(prod.centralStockQty, Math.max(1, qty)) }];
+    });
+    setTransferMatchedProduct(prod);
+    setTransferBarcodeInput("");
+  };
+
+  // Transfer Barcode or Name Scan
   const handleTransferBarcodeScan = (code: string, isSubmit = false) => {
-    const clean = code.trim();
+    const clean = code.trim().toLowerCase();
     if (!clean) {
       setTransferMatchedProduct(null);
       return;
     }
-    const match = allProducts.find(
-      (p) => p.barcode && p.barcode.trim().toLowerCase() === clean.toLowerCase()
-    );
+    const match =
+      masterProducts.find((p) => p.barcode && p.barcode.trim().toLowerCase() === clean) ||
+      (isSubmit ? masterProducts.find((p) => p.nameAr?.toLowerCase().includes(clean)) : undefined);
     if (match) {
       setTransferMatchedProduct(match);
       setTransferForm((prev) => ({
         ...prev,
         productId: match.id,
       }));
-      showToast("success", `✅ تم التعرف على الصنف: ${match.nameAr} | المتاح بالمخزن العام: ${match.centralStockQty}`);
       if (isSubmit) {
-        transferQtyRef.current?.focus();
-        transferQtyRef.current?.select();
+        addItemToDispatchCart(match, 1);
+        showToast("success", `➕ تم إضافة (${match.nameAr}) إلى قائمة الاستلام للفرع`);
       }
     } else if (isSubmit) {
-      showToast("error", `⚠️ هذا الباركود [${clean}] غير موجود بالمخزن!`);
+      showToast("error", `⚠️ لا يوجد صنف مطابق لـ [${code.trim()}] بالمخزن!`);
     }
   };
 
@@ -334,9 +369,79 @@ export default function CentralWarehouseTab({
     loadWarehouseData();
   }, []);
 
+  // Central Master Products (branchId === null or standalone) + Branch Stock Aggregation Map
+  const masterProducts = useMemo(() => {
+    const centrals = products.filter((p) => !p.branchId);
+    const branchOnly = products.filter((p) => {
+      if (!p.branchId) return false;
+      return !centrals.some(
+        (c) => (c.barcode && c.barcode === p.barcode) || c.nameAr === p.nameAr
+      );
+    });
+    return [...centrals, ...branchOnly];
+  }, [products]);
+
+  const branchDistributionMap = useMemo(() => {
+    const map = new Map<string, Array<{ branchName: string; qty: number }>>();
+    for (const m of masterProducts) {
+      const key = m.id;
+      const matches = products.filter(
+        (p) =>
+          p.branchId &&
+          ((m.barcode && p.barcode === m.barcode) || p.nameAr === m.nameAr)
+      );
+      map.set(
+        key,
+        matches.map((b) => ({
+          branchName: b.branch?.name || "فرع",
+          qty: b.stockQty || 0,
+        }))
+      );
+    }
+    return map;
+  }, [products, masterProducts]);
+
+  // Live Autocomplete Matches for Global, Stock-In, and Transfer Search (Name OR Barcode)
+  const globalSearchMatches = useMemo(() => {
+    const q = globalBarcodeInput.trim().toLowerCase();
+    if (!q) return [];
+    return masterProducts
+      .filter(
+        (p) =>
+          p.nameAr?.toLowerCase().includes(q) ||
+          p.barcode?.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [globalBarcodeInput, masterProducts]);
+
+  const stockInSearchMatches = useMemo(() => {
+    const q = stockInBarcodeInput.trim().toLowerCase();
+    if (!q) return [];
+    return masterProducts
+      .filter(
+        (p) =>
+          p.nameAr?.toLowerCase().includes(q) ||
+          p.barcode?.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [stockInBarcodeInput, masterProducts]);
+
+  const transferSearchMatches = useMemo(() => {
+    const q = transferBarcodeInput.trim().toLowerCase();
+    if (!q) return [];
+    return masterProducts
+      .filter(
+        (p) =>
+          p.nameAr?.toLowerCase().includes(q) ||
+          p.barcode?.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [transferBarcodeInput, masterProducts]);
+
   // Filtered Products
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
+    const source = branchFilter === "ALL" ? masterProducts : products;
+    return source.filter((p) => {
       if (usageFilter !== "ALL" && p.usageType !== usageFilter) return false;
       if (branchFilter !== "ALL" && p.branchId !== branchFilter) return false;
       if (searchQuery.trim()) {
@@ -348,14 +453,14 @@ export default function CentralWarehouseTab({
       }
       return true;
     });
-  }, [products, usageFilter, branchFilter, searchQuery]);
+  }, [products, masterProducts, usageFilter, branchFilter, searchQuery]);
 
-  // KPIs
-  const totalStockItems = products.length;
-  const retailItemsCount = products.filter((p) => p.usageType === "RETAIL").length;
-  const consumableItemsCount = products.filter((p) => p.usageType === "CONSUMABLE").length;
-  const criticalItemsCount = products.filter(
-    (p) => (p.centralStockQty || 0) <= (p.minStockAlert || 5) || (p.stockQty || 0) <= (p.minStockAlert || 5)
+  // KPIs (counted cleanly over master catalog)
+  const totalStockItems = masterProducts.length;
+  const retailItemsCount = masterProducts.filter((p) => p.usageType === "RETAIL").length;
+  const consumableItemsCount = masterProducts.filter((p) => p.usageType === "CONSUMABLE").length;
+  const criticalItemsCount = masterProducts.filter(
+    (p) => (p.centralStockQty || 0) <= (p.minStockAlert || 5)
   ).length;
 
   // Handle Generate Unique Barcode
@@ -372,33 +477,29 @@ export default function CentralWarehouseTab({
     }
   };
 
-  // Open Add Product Modal
-  const handleOpenAddProduct = async () => {
+  // Open Add Product Modal (Defaults to Ready-to-Scan Existing Barcode OR 1-Click Auto-Generate)
+  const handleOpenAddProduct = () => {
     setEditingProduct(null);
-    let initialBarcode = "";
-    try {
-      const res = await fetch("/api/warehouse?action=generate_barcode");
-      const data = await res.json();
-      if (data.success && data.barcode) initialBarcode = data.barcode;
-    } catch {}
-
     setProductForm({
       nameAr: "",
       category: "STYLING",
       usageType: "RETAIL",
       unit: "قطعة",
-      barcodeType: "AUTO",
-      barcode: initialBarcode,
-      price: 150,
-      costPrice: 80,
-      centralStockQty: 50,
-      stockQty: 10,
-      minStockAlert: 10,
+      barcodeType: "EXISTING",
+      barcode: "",
+      price: 0,
+      costPrice: 0,
+      centralStockQty: 1,
+      stockQty: 0,
+      minStockAlert: 5,
       estimatedUsesPerUnit: 1,
-      branchId: activeBranchId !== "ALL" ? activeBranchId : "",
+      branchId: "",
       image: "",
     });
     setShowProductModal(true);
+    setTimeout(() => {
+      productBarcodeInputRef.current?.focus();
+    }, 100);
   };
 
   // Open Edit Product Modal
@@ -486,34 +587,95 @@ export default function CentralWarehouseTab({
     }
   };
 
-  // Save Transfer to Branch
-  const handleSaveTransfer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!transferForm.productId || !transferForm.toBranchId || transferForm.quantity <= 0) {
-      showToast("error", "يرجى تحديد الصنف والفرع والكمية المراد صرفها");
-      return;
+  // Delete Product
+  const handleConfirmDeleteProduct = async () => {
+    if (!deletingProduct) return;
+    try {
+      setIsDeletingProduct(true);
+      const res = await fetch(`/api/warehouse?id=${encodeURIComponent(deletingProduct.id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast("success", data.message || `🗑️ تم حذف (${deletingProduct.nameAr}) بنجاح`);
+        setDeletingProduct(null);
+        await loadWarehouseData();
+        if (onRefreshData) await onRefreshData();
+      } else {
+        showToast("error", data.error || "تعذر حذف الصنف");
+      }
+    } catch {
+      showToast("error", "تعذر الاتصال بالخادم");
+    } finally {
+      setIsDeletingProduct(false);
     }
+  };
 
+  // Cancel Pending Branch Transfer
+  const handleCancelPendingTransfer = async (transferId: string) => {
     try {
       const res = await fetch("/api/warehouse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel_transfer", transferId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast("info", data.message || "تم إلغاء التحويل وإرجاع الرصيد للمخزن");
+        await loadWarehouseData();
+        if (onRefreshData) await onRefreshData();
+      } else {
+        showToast("error", data.error || "تعذر إلغاء التحويل");
+      }
+    } catch {
+      showToast("error", "تعذر الاتصال بالخادم");
+    }
+  };
+
+  // Save Multi-Item Dispatch Batch to Branch (Pending Cashier Receipt Verification)
+  const handleSaveTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const itemsToSend =
+      dispatchCart.length > 0
+        ? dispatchCart.map((c) => ({ productId: c.product.id, quantity: c.quantity }))
+        : transferForm.productId && transferForm.quantity > 0
+        ? [{ productId: transferForm.productId, quantity: Number(transferForm.quantity) }]
+        : [];
+
+    if (!transferForm.toBranchId || itemsToSend.length === 0) {
+      showToast("error", "يرجى اختيار الفرع المستلم وإضافة صنف واحد على الأقل للقائمة");
+      return;
+    }
+
+    try {
+      setDispatchSubmitting(true);
+      const res = await fetch("/api/warehouse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "transfer",
-          ...transferForm,
+          action: "dispatch_batch",
+          toBranchId: transferForm.toBranchId,
+          dispatchedBy: transferForm.dispatchedBy,
+          notes: transferForm.notes,
+          items: itemsToSend,
         }),
       });
       const data = await res.json();
       if (data.success) {
-        showToast("success", "تم صرف وتحويل الكمية للفرع بنجاح");
+        showToast("success", data.message || "🚚 تم إرسال قائمة الاستلام لكاشير الفرع بنجاح!");
         setShowTransferModal(false);
+        setDispatchCart([]);
+        setTransferBarcodeInput("");
+        setTransferMatchedProduct(null);
         await loadWarehouseData();
         if (onRefreshData) await onRefreshData();
       } else {
-        showToast("error", data.error || "فشل تحويل الكمية");
+        showToast("error", data.error || "فشل إرسال القائمة للفرع");
       }
     } catch {
       showToast("error", "خطأ في الاتصال بالخادم");
+    } finally {
+      setDispatchSubmitting(false);
     }
   };
 
@@ -805,8 +967,8 @@ export default function CentralWarehouseTab({
                 handleGlobalBarcodeScan(globalBarcodeInput);
               }
             }}
-            placeholder="امسح الباركود بالمسدس هنا أو اكتب الكود..."
-            className="w-full py-2.5 pr-10 pl-20 rounded-2xl bg-black/90 border border-amber-500/60 text-amber-300 font-mono font-bold text-xs focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 placeholder-slate-500"
+            placeholder="امسح الباركود أو ابحث بالاسم (لو الإسكانر عطلان)..."
+            className="w-full py-2.5 pr-10 pl-20 rounded-2xl bg-black/90 border border-amber-500/60 text-amber-300 font-bold text-xs focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 placeholder-slate-500"
           />
           <Barcode className="w-4 h-4 text-amber-400 absolute right-3 top-1/2 -translate-y-1/2" />
           <button
@@ -814,8 +976,36 @@ export default function CentralWarehouseTab({
             onClick={() => handleGlobalBarcodeScan(globalBarcodeInput)}
             className="absolute left-1.5 top-1/2 -translate-y-1/2 py-1 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] transition cursor-pointer"
           >
-            مسح 🔍
+            بحث 🔍
           </button>
+
+          {globalSearchMatches.length > 0 && (
+            <div className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl bg-[#12121a] border border-amber-500/40 shadow-2xl overflow-hidden divide-y divide-white/5">
+              {globalSearchMatches.map((m) => (
+                <button
+                  key={`global-m-${m.id}`}
+                  type="button"
+                  onClick={() => {
+                    setSelectedProductForLabel(m);
+                    setSubTab("labels");
+                    setGlobalBarcodeInput("");
+                    showToast("success", `🎯 تم اختيار (${m.nameAr})`);
+                  }}
+                  className="w-full px-3 py-2 text-right hover:bg-amber-500/15 flex items-center justify-between gap-2 text-xs cursor-pointer"
+                >
+                  <div>
+                    <div className="font-bold text-white">{m.nameAr}</div>
+                    <div className="text-[10px] font-mono text-amber-300">
+                      {m.barcode || "بدون باركود"} • {m.usageType === "CONSUMABLE" ? "خامة تشغيل" : `${m.price} ج`}
+                    </div>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-lg bg-white/10 text-slate-200 font-mono">
+                    مخزن: {m.centralStockQty}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -974,139 +1164,175 @@ export default function CentralWarehouseTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {filteredProducts.map((p) => {
-                  const isLowCentral = (p.centralStockQty || 0) <= (p.minStockAlert || 5);
-                  const isLowBranch = (p.stockQty || 0) <= (p.minStockAlert || 5);
+                {filteredProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-10 text-center space-y-2 text-slate-400">
+                      <div className="text-3xl">📦</div>
+                      <p className="font-bold text-white text-xs">المخزن فارغ وجاهز لإضافة أصنافك الحقيقية</p>
+                      <p className="text-[11px] text-slate-400">
+                        اضغط على <strong className="text-amber-300">«تكويد وإضافة صنف جديد ➕»</strong> وامسح باركود الصنف بالإسكانر أو ولّد له باركود تلقائي.
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredProducts.map((p) => {
+                    const isLowCentral = (p.centralStockQty || 0) <= (p.minStockAlert || 5);
+                    const branchBreakdown = branchDistributionMap.get(p.id) || [];
+                    const totalBranchQty = branchFilter === "ALL"
+                      ? branchBreakdown.reduce((sum, b) => sum + b.qty, 0)
+                      : (p.stockQty || 0);
+                    const isLowBranch = totalBranchQty <= (p.minStockAlert || 5);
 
-                  return (
-                    <tr key={p.id} className="hover:bg-white/[0.02] transition">
-                      <td className="p-3.5 font-bold text-white flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-black/60 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
-                          {p.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={p.image} alt={p.nameAr} className="w-full h-full object-cover" />
-                          ) : (
-                            <Package className="w-4 h-4 text-amber-400/60" />
-                          )}
-                        </div>
-                        <div>
-                          <span className="block">{p.nameAr}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{p.category}</span>
-                        </div>
-                      </td>
-
-                      <td className="p-3.5">
-                        {p.barcode ? (
-                          <div className="flex items-center gap-1.5 font-mono text-[11px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20 w-fit">
-                            <Barcode className="w-3.5 h-3.5" />
-                            <span>{p.barcode}</span>
+                    return (
+                      <tr key={p.id} className="hover:bg-white/[0.02] transition">
+                        <td className="p-3.5 font-bold text-white flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-black/60 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center">
+                            {p.image ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={p.image} alt={p.nameAr} className="w-full h-full object-cover" />
+                            ) : (
+                              <Package className="w-4 h-4 text-amber-400/60" />
+                            )}
                           </div>
-                        ) : (
-                          <span className="text-[10px] text-slate-500">بدون باركود</span>
-                        )}
-                      </td>
-
-                      <td className="p-3.5">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                            p.usageType === "CONSUMABLE"
-                              ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/30"
-                              : "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                          }`}
-                        >
-                          {p.usageType === "CONSUMABLE" ? "خامة تشغيل" : "بيع زبائن"} ({p.unit || "قطعة"})
-                        </span>
-                      </td>
-
-                      <td className="p-3.5">
-                        <span
-                          className={`font-mono font-black text-xs px-2 py-0.5 rounded-lg border ${
-                            isLowCentral ? "bg-rose-500/20 text-rose-300 border-rose-500/30" : "bg-black/40 text-white border-white/10"
-                          }`}
-                        >
-                          {p.centralStockQty || 0} {p.unit || "قطعة"}
-                        </span>
-                      </td>
-
-                      <td className="p-3.5">
-                        <span
-                          className={`font-mono font-bold text-xs px-2 py-0.5 rounded-lg border ${
-                            isLowBranch ? "bg-amber-500/20 text-amber-300 border-amber-500/30" : "bg-black/40 text-slate-300 border-white/10"
-                          }`}
-                        >
-                          {p.stockQty || 0} {p.unit || "قطعة"}
-                        </span>
-                      </td>
-
-                      <td className="p-3.5">
-                        {p.usageType === "CONSUMABLE" ? (
-                          <span className="font-mono text-cyan-300 font-bold bg-cyan-950/40 px-2 py-0.5 rounded-lg border border-cyan-500/30">
-                            {p.currentOpenedUnits || 0} عبوة مفتوحة
-                          </span>
-                        ) : (
-                          <span className="text-slate-600 font-mono">-</span>
-                        )}
-                      </td>
-
-                      <td className="p-3.5">
-                        {p.usageType === "RETAIL" ? (
                           <div>
-                            <span className="font-mono font-black text-amber-400 block">{p.price} ج.م</span>
-                            <span className="text-[10px] text-slate-500 font-mono">تكلفة: {p.costPrice || 0} ج.م</span>
+                            <span className="block">{p.nameAr}</span>
+                            <span className="text-[10px] text-slate-400 font-mono">{p.category}</span>
                           </div>
-                        ) : (
-                          <span className="font-mono text-slate-300">تكلفة: {p.costPrice || 0} ج.م</span>
-                        )}
-                      </td>
+                        </td>
 
-                      <td className="p-3.5 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedProductForLabel(p);
-                              setSubTab("labels");
-                            }}
-                            className="p-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition cursor-pointer"
-                            title="طباعة استيكر باركود Xprinter"
+                        <td className="p-3.5">
+                          {p.barcode ? (
+                            <div className="flex items-center gap-1.5 font-mono text-[11px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20 w-fit">
+                              <Barcode className="w-3.5 h-3.5" />
+                              <span>{p.barcode}</span>
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-slate-500">بدون باركود</span>
+                          )}
+                        </td>
+
+                        <td className="p-3.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                              p.usageType === "CONSUMABLE"
+                                ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/30"
+                                : "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                            }`}
                           >
-                            <Printer className="w-3.5 h-3.5" />
-                          </button>
+                            {p.usageType === "CONSUMABLE" ? "خامة تشغيل" : "بيع زبائن"} ({p.unit || "قطعة"})
+                          </span>
+                        </td>
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditProduct(p)}
-                            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition cursor-pointer"
-                            title="تعديل بيانات الصنف"
+                        <td className="p-3.5">
+                          <span
+                            className={`font-mono font-black text-xs px-2 py-0.5 rounded-lg border ${
+                              isLowCentral ? "bg-rose-500/20 text-rose-300 border-rose-500/30" : "bg-black/40 text-white border-white/10"
+                            }`}
                           >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
+                            {p.centralStockQty || 0} {p.unit || "قطعة"}
+                          </span>
+                        </td>
 
-                          {p.usageType === "CONSUMABLE" && (
+                        <td className="p-3.5">
+                          <div className="space-y-1">
+                            <span
+                              className={`font-mono font-bold text-xs px-2 py-0.5 rounded-lg border inline-block ${
+                                isLowBranch ? "bg-amber-500/20 text-amber-300 border-amber-500/30" : "bg-black/40 text-slate-300 border-white/10"
+                              }`}
+                            >
+                              {totalBranchQty} {p.unit || "قطعة"}
+                            </span>
+                            {branchFilter === "ALL" && branchBreakdown.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {branchBreakdown.map((b, idx) => (
+                                  <span key={idx} className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400">
+                                    {b.branchName}: <strong className="text-amber-300 font-mono">{b.qty}</strong>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="p-3.5">
+                          {p.usageType === "CONSUMABLE" ? (
+                            <span className="font-mono text-cyan-300 font-bold bg-cyan-950/40 px-2 py-0.5 rounded-lg border border-cyan-500/30">
+                              {p.currentOpenedUnits || 0} عبوة مفتوحة
+                            </span>
+                          ) : (
+                            <span className="text-slate-600 font-mono">-</span>
+                          )}
+                        </td>
+
+                        <td className="p-3.5">
+                          {p.usageType === "RETAIL" ? (
+                            <div>
+                              <span className="font-mono font-black text-amber-400 block">{p.price} ج.م</span>
+                              <span className="text-[10px] text-slate-500 font-mono">تكلفة: {p.costPrice || 0} ج.م</span>
+                            </div>
+                          ) : (
+                            <span className="font-mono text-slate-300">تكلفة: {p.costPrice || 0} ج.م</span>
+                          )}
+                        </td>
+
+                        <td className="p-3.5 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => {
-                                setConsumptionForm({
-                                  productId: p.id,
-                                  branchId: p.branchId || activeBranchId,
-                                  type: "OPEN_STATION_BOTTLE",
-                                  quantity: 1,
-                                  serviceName: "صرف عبوة للكرسي / محطة العمل",
-                                  notes: "",
-                                });
-                                setShowConsumptionModal(true);
+                                setSelectedProductForLabel(p);
+                                setSubTab("labels");
                               }}
-                              className="p-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 transition cursor-pointer"
-                              title="صرف عبوة جديدة لمحطة العمل بالصالون"
+                              className="p-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition cursor-pointer"
+                              title="طباعة استيكر باركود Xprinter"
                             >
-                              <Scissors className="w-3.5 h-3.5" />
+                              <Printer className="w-3.5 h-3.5" />
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditProduct(p)}
+                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition cursor-pointer"
+                              title="تعديل بيانات الصنف"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setDeletingProduct(p)}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition cursor-pointer"
+                              title="حذف الصنف نهائياً"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+
+                            {p.usageType === "CONSUMABLE" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConsumptionForm({
+                                    productId: p.id,
+                                    branchId: p.branchId || activeBranchId,
+                                    type: "OPEN_STATION_BOTTLE",
+                                    quantity: 1,
+                                    serviceName: "صرف عبوة للكرسي / محطة العمل",
+                                    notes: "",
+                                  });
+                                  setShowConsumptionModal(true);
+                                }}
+                                className="p-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 transition cursor-pointer"
+                                title="صرف عبوة جديدة لمحطة العمل بالصالون"
+                              >
+                                <Scissors className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -1351,17 +1577,42 @@ export default function CentralWarehouseTab({
                 {transfers.map((trf) => (
                   <tr key={trf.id} className="hover:bg-white/[0.02]">
                     <td className="p-3.5 font-mono text-amber-300 font-bold">{trf.transferNumber}</td>
-                    <td className="p-3.5 font-bold text-white">{trf.product?.nameAr}</td>
+                    <td className="p-3.5 font-bold text-white">
+                      <div>{trf.product?.nameAr}</div>
+                      <span className="text-[10px] text-slate-400">
+                        {trf.product?.usageType === "CONSUMABLE" ? "💈 خامة تشغيل" : "🛍️ منتج بيع"}
+                      </span>
+                    </td>
                     <td className="p-3.5 text-cyan-300 font-bold">📍 {trf.toBranch?.name}</td>
                     <td className="p-3.5 font-mono font-black text-amber-400">
                       {trf.quantity} {trf.product?.unit || "قطعة"}
                     </td>
                     <td className="p-3.5 text-slate-300">{trf.dispatchedBy}</td>
-                    <td className="p-3.5 text-slate-300">{trf.receivedBy || "كاشير الفرع"}</td>
+                    <td className="p-3.5 text-slate-300">{trf.receivedBy || "بانتظار الكاشير..."}</td>
                     <td className="p-3.5">
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
-                        تم الاستلام ✅
-                      </span>
+                      {trf.status === "COMPLETED" ? (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                          تم الاستلام ✅
+                        </span>
+                      ) : trf.status === "CANCELLED" ? (
+                        <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-bold">
+                          ملغي ❌
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold animate-pulse">
+                            ⏳ بانتظار استلام كاشير الفرع
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCancelPendingTransfer(trf.id)}
+                            className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-rose-500/20 text-slate-300 hover:text-rose-200 border border-white/10 text-[10px] font-bold cursor-pointer"
+                            title="إلغاء التحويل وإعادة الرصيد للمخزن"
+                          >
+                            إلغاء ↩️
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -1493,11 +1744,99 @@ export default function CentralWarehouseTab({
                 </div>
               </div>
 
+              {/* Barcode Option (Dual Mode: Existing Factory Barcode Scan vs Auto-Generate) */}
+              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-black/70 to-slate-900 border-2 border-amber-500/35 space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductForm((prev) => ({
+                        ...prev,
+                        barcodeType: "EXISTING",
+                        barcode: editingProduct?.barcodeType === "EXISTING" ? editingProduct.barcode || "" : "",
+                      }));
+                      setTimeout(() => productBarcodeInputRef.current?.focus(), 60);
+                    }}
+                    className={`py-2 px-3 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                      productForm.barcodeType === "EXISTING"
+                        ? "bg-emerald-500 text-slate-950 border-emerald-400 shadow"
+                        : "bg-black/60 text-slate-300 border-white/10 hover:border-white/30"
+                    }`}
+                  >
+                    🔫 الصنف له باركود (اسكان)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setProductForm((prev) => ({ ...prev, barcodeType: "AUTO" }));
+                      if (!productForm.barcode || productForm.barcodeType === "EXISTING") {
+                        await handleGenerateBarcode();
+                      }
+                    }}
+                    className={`py-2 px-3 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                      productForm.barcodeType === "AUTO"
+                        ? "bg-amber-500 text-slate-950 border-amber-400 shadow"
+                        : "bg-black/60 text-slate-300 border-white/10 hover:border-white/30"
+                    }`}
+                  >
+                    🏷️ بدون باركود (توليد تلقائي)
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={productBarcodeInputRef}
+                    type="text"
+                    value={productForm.barcode}
+                    onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        // Prevent Barcode Gun Enter from prematurely submitting the form before entering product name/price
+                        e.preventDefault();
+                        const scanned = productForm.barcode.trim();
+                        if (!scanned) return;
+                        const existing = masterProducts.find(
+                          (p) => p.barcode && p.barcode.trim().toLowerCase() === scanned.toLowerCase() && p.id !== editingProduct?.id
+                        );
+                        if (existing) {
+                          showToast("info", `⚠️ الباركود [${scanned}] مسجل مسبقاً باسم (${existing.nameAr})`);
+                        } else {
+                          showToast("success", `✅ تم قراءة الباركود [${scanned}] — أكمل اسم الصنف والسعر واحفظ`);
+                          productNameInputRef.current?.focus();
+                        }
+                      }
+                    }}
+                    placeholder={
+                      productForm.barcodeType === "EXISTING"
+                        ? "وجّه مسدس الباركود على العبوة الآن أو اكتب الرقم..."
+                        : "سيتم التوليد تلقائياً (DKN-XXXXXX)"
+                    }
+                    className="flex-1 py-2 px-3 rounded-xl bg-black/80 border border-amber-500/40 text-amber-300 font-mono font-bold focus:outline-none focus:border-emerald-400"
+                  />
+                  {productForm.barcodeType === "AUTO" && (
+                    <button
+                      type="button"
+                      onClick={handleGenerateBarcode}
+                      className="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[11px] font-bold transition flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>توليد جديد</span>
+                    </button>
+                  )}
+                </div>
+                <p className="text-[10px] text-slate-400">
+                  {productForm.barcodeType === "EXISTING"
+                    ? "💡 بعد مسح الباركود بمسدس الليزر، المؤشر هينتقل تلقائياً لخانة الاسم لتكملة بيانات الصنف."
+                    : "💡 يمكنك طباعة استيكرات هذا الباركود على طابعة Xprinter مباشرة بعد الحفظ."}
+                </p>
+              </div>
+
               {/* Name & Unit */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
                   <label className="text-slate-300 font-bold block mb-1">اسم الصنف بالعربي:</label>
                   <input
+                    ref={productNameInputRef}
                     type="text"
                     required
                     value={productForm.nameAr}
@@ -1519,57 +1858,6 @@ export default function CentralWarehouseTab({
                     <option value="مل">مل (مليلتر)</option>
                     <option value="علبة">علبة / باكت</option>
                   </select>
-                </div>
-              </div>
-
-              {/* Barcode Option (Auto vs Existing) */}
-              <div className="p-3 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-slate-300 font-bold block text-xs">نظام تكويد الباركود:</label>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setProductForm({ ...productForm, barcodeType: "AUTO" })}
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border cursor-pointer ${
-                        productForm.barcodeType === "AUTO"
-                          ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                          : "text-slate-500 border-transparent"
-                      }`}
-                    >
-                      توليد تلقائي فريد
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setProductForm({ ...productForm, barcodeType: "EXISTING" })}
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border cursor-pointer ${
-                        productForm.barcodeType === "EXISTING"
-                          ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                          : "text-slate-500 border-transparent"
-                      }`}
-                    >
-                      باركود المصنع الدولي
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={productForm.barcode}
-                    onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })}
-                    placeholder="الباركود (مثال: DKN-849201)"
-                    className="flex-1 py-2 px-3 rounded-xl bg-black/60 border border-white/10 text-amber-300 font-mono font-bold"
-                  />
-                  {productForm.barcodeType === "AUTO" && (
-                    <button
-                      type="button"
-                      onClick={handleGenerateBarcode}
-                      className="py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[11px] font-bold transition flex items-center gap-1 cursor-pointer shrink-0"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>توليد جديد</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
@@ -1706,8 +1994,8 @@ export default function CentralWarehouseTab({
                         handleStockInBarcodeScan(stockInBarcodeInput, true);
                       }
                     }}
-                    placeholder="امسح الباركود بالمسدس هنا أو اكتب الكود..."
-                    className="w-full py-2.5 pr-9 pl-16 rounded-xl bg-black/90 border border-emerald-500/60 text-emerald-300 font-mono font-bold text-xs focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 placeholder-slate-500"
+                    placeholder="امسح الباركود أو اكتب جزء من اسم الصنف..."
+                    className="w-full py-2.5 pr-9 pl-16 rounded-xl bg-black/90 border border-emerald-500/60 text-emerald-300 font-bold text-xs focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30 placeholder-slate-500"
                   />
                   <Barcode className="w-4 h-4 text-emerald-400 absolute right-2.5 top-1/2 -translate-y-1/2" />
                   <button
@@ -1715,9 +2003,33 @@ export default function CentralWarehouseTab({
                     onClick={() => handleStockInBarcodeScan(stockInBarcodeInput, true)}
                     className="absolute left-1.5 top-1/2 -translate-y-1/2 py-1 px-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px] transition cursor-pointer"
                   >
-                    مسح 📷
+                    بحث 🔍
                   </button>
                 </div>
+                {stockInSearchMatches.length > 0 && !stockInMatchedProduct && (
+                  <div className="rounded-xl bg-black/90 border border-emerald-500/30 divide-y divide-white/5 overflow-hidden">
+                    {stockInSearchMatches.map((m) => (
+                      <button
+                        key={`in-m-${m.id}`}
+                        type="button"
+                        onClick={() => {
+                          setStockInMatchedProduct(m);
+                          setStockInForm((prev) => ({
+                            ...prev,
+                            productId: m.id,
+                            costPrice: m.costPrice || 0,
+                          }));
+                          setStockInBarcodeInput("");
+                          stockInQtyRef.current?.focus();
+                        }}
+                        className="w-full px-3 py-1.5 text-right hover:bg-emerald-500/15 flex items-center justify-between text-[11px] cursor-pointer"
+                      >
+                        <span className="font-bold text-white">{m.nameAr}</span>
+                        <span className="font-mono text-emerald-300">{m.barcode || "بدون باركود"}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {stockInMatchedProduct && (
                   <div className="p-2 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-[11px] text-emerald-200 flex items-center justify-between font-bold">
                     <span>✅ تم التعرف: {stockInMatchedProduct.nameAr}</span>
@@ -1732,7 +2044,7 @@ export default function CentralWarehouseTab({
                   required
                   value={stockInForm.productId}
                   onChange={(e) => {
-                    const prod = allProducts.find((p) => p.id === e.target.value);
+                    const prod = masterProducts.find((p) => p.id === e.target.value);
                     setStockInForm({
                       ...stockInForm,
                       productId: e.target.value,
@@ -1743,7 +2055,7 @@ export default function CentralWarehouseTab({
                   className="w-full py-2.5 px-3 rounded-xl bg-black/60 border border-white/10 text-white font-bold text-xs focus:border-emerald-400"
                 >
                   <option value="">اختر الصنف من القائمة...</option>
-                  {allProducts.map((p) => (
+                  {masterProducts.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nameAr} [{p.barcode || "بدون باركود"}] — رصيد المخزن: {p.centralStockQty} {p.unit}
                     </option>
@@ -1800,16 +2112,21 @@ export default function CentralWarehouseTab({
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          MODAL 3: TRANSFER TO BRANCH
+          MODAL 3: MULTI-ITEM BRANCH DISPATCH (Sends Checklist to Cashier)
          ───────────────────────────────────────────────────────────── */}
       {showTransferModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="relative w-full max-w-md bg-[#12121a] border border-amber-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
+          <div className="relative w-full max-w-xl bg-[#12121a] border border-amber-500/40 rounded-3xl p-6 shadow-2xl space-y-4 my-auto">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-sm font-black text-white flex items-center gap-2">
-                <Truck className="w-4 h-4 text-amber-400" />
-                <span>إذن صرف وتحويل من المخزن العام للفرع</span>
-              </h3>
+              <div>
+                <h3 className="text-sm font-black text-white flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-amber-400" />
+                  <span>توزيع وصرف أصناف للفرع (لستة استلام للكاشير 📋)</span>
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  أضف منتجات بيع أو خامات تشغيل للقائمة — ستصل لكاشير الفرع للمراجعة والتأكيد قبل دخولها رصيد الفرع.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowTransferModal(false)}
@@ -1820,14 +2137,31 @@ export default function CentralWarehouseTab({
             </div>
 
             <form onSubmit={handleSaveTransfer} className="space-y-3.5 text-xs">
-              {/* Barcode Gun Laser Scanner for Transfer */}
+              {/* Target Branch */}
+              <div>
+                <label className="text-slate-300 font-bold block mb-1">الفرع المستلم:</label>
+                <select
+                  required
+                  value={transferForm.toBranchId}
+                  onChange={(e) => setTransferForm({ ...transferForm, toBranchId: e.target.value })}
+                  className="w-full py-2.5 px-3 rounded-xl bg-black/60 border border-white/10 text-white font-bold"
+                >
+                  <option value="">اختر الفرع...</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Barcode Scan OR Name Search to Add Items to Dispatch List */}
               <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-black/80 to-slate-900 border-2 border-amber-500/50 space-y-2 shadow-lg">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-black text-amber-300 flex items-center gap-1.5">
                     <Barcode className="w-4 h-4 text-amber-400" />
-                    <span>مسح باركود الصنف بالمسدس للصرف السريع 🔫:</span>
+                    <span>امسح الباركود أو ابحث بالاسم لإضافة صنف للقائمة:</span>
                   </label>
-                  <span className="text-[10px] text-slate-400 font-mono">اضغط Enter للاختيار</span>
                 </div>
                 <div className="relative">
                   <input
@@ -1843,8 +2177,8 @@ export default function CentralWarehouseTab({
                         handleTransferBarcodeScan(transferBarcodeInput, true);
                       }
                     }}
-                    placeholder="امسح باركود الصنف بالمسدس هنا..."
-                    className="w-full py-2.5 pr-9 pl-16 rounded-xl bg-black/90 border border-amber-500/60 text-amber-300 font-mono font-bold text-xs focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 placeholder-slate-500"
+                    placeholder="امسح الباركود أو اكتب اسم المنتج / الخامة..."
+                    className="w-full py-2.5 pr-9 pl-16 rounded-xl bg-black/90 border border-amber-500/60 text-amber-300 font-bold text-xs focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/30 placeholder-slate-500"
                   />
                   <Barcode className="w-4 h-4 text-amber-400 absolute right-2.5 top-1/2 -translate-y-1/2" />
                   <button
@@ -1852,86 +2186,184 @@ export default function CentralWarehouseTab({
                     onClick={() => handleTransferBarcodeScan(transferBarcodeInput, true)}
                     className="absolute left-1.5 top-1/2 -translate-y-1/2 py-1 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] transition cursor-pointer"
                   >
-                    مسح 📷
+                    إضافة ➕
                   </button>
                 </div>
-                {transferMatchedProduct && (
-                  <div className="p-2 rounded-xl bg-amber-950/80 border border-amber-500/40 text-[11px] text-amber-200 flex items-center justify-between font-bold">
-                    <span>✅ تم التعرف: {transferMatchedProduct.nameAr}</span>
-                    <span className="font-mono text-emerald-300">متاح بالمخزن: {transferMatchedProduct.centralStockQty} {transferMatchedProduct.unit}</span>
+
+                {transferSearchMatches.length > 0 && (
+                  <div className="rounded-xl bg-black/95 border border-amber-500/30 divide-y divide-white/5 overflow-hidden">
+                    {transferSearchMatches.map((m) => (
+                      <button
+                        key={`trf-m-${m.id}`}
+                        type="button"
+                        onClick={() => addItemToDispatchCart(m, 1)}
+                        className="w-full px-3 py-2 text-right hover:bg-amber-500/15 flex items-center justify-between text-[11px] cursor-pointer"
+                      >
+                        <div>
+                          <span className="font-bold text-white">{m.nameAr}</span>
+                          <span className="text-[10px] text-slate-400 block font-mono">
+                            {m.usageType === "CONSUMABLE" ? "💈 خامة تشغيل" : "🛍️ منتج بيع"} • {m.barcode || "بدون باركود"}
+                          </span>
+                        </div>
+                        <span className="font-mono text-emerald-300 font-bold">
+                          متاح: {m.centralStockQty} {m.unit} (+ إضافة)
+                        </span>
+                      </button>
+                    ))}
                   </div>
+                )}
+
+                <div className="pt-1">
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const prod = masterProducts.find((p) => p.id === e.target.value);
+                      if (prod) addItemToDispatchCart(prod, 1);
+                    }}
+                    className="w-full py-2 px-3 rounded-xl bg-black/70 border border-white/10 text-slate-200 font-bold text-xs"
+                  >
+                    <option value="">+ أو اختر صنفاً يدوياً من القائمة لإضافته للشحنة...</option>
+                    {masterProducts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nameAr} ({p.usageType === "CONSUMABLE" ? "خامة" : "بيع"}) — متاح بالمخزن: {p.centralStockQty} {p.unit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Dispatch Cart List */}
+              <div className="rounded-2xl bg-black/50 border border-white/10 p-3 space-y-2 max-h-52 overflow-y-auto">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-black text-amber-300">
+                    📋 الأصناف المجهزة للإرسال ({dispatchCart.length}):
+                  </span>
+                  {dispatchCart.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDispatchCart([])}
+                      className="text-rose-300 hover:text-rose-200 text-[10px] font-bold cursor-pointer"
+                    >
+                      تفريغ القائمة
+                    </button>
+                  )}
+                </div>
+
+                {dispatchCart.length === 0 ? (
+                  <p className="text-[11px] text-slate-500 text-center py-3">
+                    لم يتم إضافة أي صنف للشحنة بعد — امسح الباركود أو اختر بالاسم من الأعلى.
+                  </p>
+                ) : (
+                  dispatchCart.map((entry) => (
+                    <div
+                      key={`cart-${entry.product.id}`}
+                      className="p-2 rounded-xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-white truncate">{entry.product.nameAr}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {entry.product.usageType === "CONSUMABLE" ? "💈 خامة تشغيل" : "🛍️ بيع للجمهور"} • متاح: {entry.product.centralStockQty} {entry.product.unit}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <input
+                          type="number"
+                          min={1}
+                          max={entry.product.centralStockQty}
+                          value={entry.quantity}
+                          onChange={(e) => {
+                            const val = Math.max(1, Math.min(entry.product.centralStockQty, Number(e.target.value) || 1));
+                            setDispatchCart((prev) =>
+                              prev.map((it) =>
+                                it.product.id === entry.product.id ? { ...it, quantity: val } : it
+                              )
+                            );
+                          }}
+                          className="w-16 py-1 px-2 rounded-lg bg-black border border-amber-500/40 text-amber-300 font-mono font-black text-center"
+                        />
+                        <span className="text-[10px] text-slate-400">{entry.product.unit}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDispatchCart((prev) => prev.filter((it) => it.product.id !== entry.product.id))
+                          }
+                          className="p-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
                 )}
               </div>
 
               <div>
-                <label className="text-slate-300 font-bold block mb-1">أو اختر الصنف يدوياً من كافة المنتجات:</label>
-                <select
-                  required
-                  value={transferForm.productId}
-                  onChange={(e) => {
-                    const prod = allProducts.find((p) => p.id === e.target.value);
-                    setTransferForm({ ...transferForm, productId: e.target.value });
-                    if (prod) setTransferMatchedProduct(prod);
-                  }}
-                  className="w-full py-2.5 px-3 rounded-xl bg-black/60 border border-white/10 text-white font-bold text-xs focus:border-amber-400"
-                >
-                  <option value="">اختر الصنف من القائمة...</option>
-                  {allProducts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nameAr} [{p.barcode || "بدون باركود"}] — متاح بالمخزن: {p.centralStockQty} {p.unit}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">الفرع المستلم:</label>
-                <select
-                  required
-                  value={transferForm.toBranchId}
-                  onChange={(e) => setTransferForm({ ...transferForm, toBranchId: e.target.value })}
-                  className="w-full py-2 px-3 rounded-xl bg-black/60 border border-white/10 text-white font-bold"
-                >
-                  <option value="">اختر الفرع...</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">الكمية المراد صرفها:</label>
-                <input
-                  ref={transferQtyRef}
-                  type="number"
-                  min="1"
-                  required
-                  value={transferForm.quantity}
-                  onChange={(e) => setTransferForm({ ...transferForm, quantity: Number(e.target.value) })}
-                  className="w-full py-2 px-3 rounded-xl bg-black/60 border border-white/10 text-amber-400 font-mono font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="text-slate-300 font-bold block mb-1">اسم مستلم الفرع (الكاشير أو المدير):</label>
+                <label className="text-slate-300 font-bold block mb-1">ملاحظات للكاشير عند الاستلام (اختياري):</label>
                 <input
                   type="text"
-                  value={transferForm.receivedBy}
-                  onChange={(e) => setTransferForm({ ...transferForm, receivedBy: e.target.value })}
-                  placeholder="مثال: كاشير دقن الباشا"
+                  value={transferForm.notes}
+                  onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })}
+                  placeholder="مثال: مراجعة عدد الشفرات والعطور والتأكد من التغليف"
                   className="w-full py-2 px-3 rounded-xl bg-black/60 border border-white/10 text-white"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition shadow-lg cursor-pointer"
+                disabled={dispatchSubmitting || dispatchCart.length === 0 || !transferForm.toBranchId}
+                className="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition shadow-lg cursor-pointer disabled:opacity-50"
               >
-                تأكيد الصرف والتحويل للفرع 🚚
+                {dispatchSubmitting
+                  ? "جاري إرسال الشحنة..."
+                  : `🚚 إرسال لستة الاستلام (${dispatchCart.length} صنف) لكاشير الفرع`}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE PRODUCT CONFIRMATION MODAL */}
+      {deletingProduct && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="relative w-full max-w-md bg-[#12121a] border-2 border-rose-500/50 rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-sm font-black text-rose-300 flex items-center gap-2">
+                <Trash2 className="w-4 h-4" />
+                <span>تأكيد حذف الصنف من المخزن</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeletingProduct(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-2 text-xs text-slate-300">
+              <p>
+                هل أنت متأكد من حذف الصنف: <strong className="text-white">{deletingProduct.nameAr}</strong>؟
+              </p>
+              <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5">
+                ⚠️ سيتم حذف الصنف وسجلات حركته المرتبطة من قاعدة البيانات نهائياً.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isDeletingProduct}
+                onClick={handleConfirmDeleteProduct}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs cursor-pointer disabled:opacity-50"
+              >
+                {isDeletingProduct ? "جاري الحذف..." : "🗑️ نعم، احذف الصنف نهائياً"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeletingProduct(null)}
+                className="py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-xs cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
           </div>
         </div>
       )}

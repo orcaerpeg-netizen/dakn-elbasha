@@ -687,10 +687,12 @@ export async function PATCH(req: Request) {
         );
 
         if (hasBeardShave) {
-          // Find razor blade consumable product
-          let bladeProduct = await prisma.product.findFirst({
+          // Decrement razor blade consumable ONLY if a branch consumable blade exists in inventory
+          const bladeProduct = await prisma.product.findFirst({
             where: {
               usageType: "CONSUMABLE",
+              branchId: ticket.branchId,
+              isActive: true,
               OR: [
                 { nameAr: { contains: "شفرة" } },
                 { nameAr: { contains: "شفرات" } },
@@ -699,48 +701,28 @@ export async function PATCH(req: Request) {
             },
           });
 
-          // If not exists yet, create it with auto-generated barcode
-          if (!bladeProduct) {
-            bladeProduct = await prisma.product.create({
+          if (bladeProduct && bladeProduct.stockQty > 0) {
+            await prisma.product.update({
+              where: { id: bladeProduct.id },
+              data: { stockQty: { decrement: 1 } },
+            });
+
+            const today = new Date().toISOString().split("T")[0];
+            await prisma.materialConsumptionLog.create({
               data: {
-                nameAr: "شفرات حلاقة دوركو تيتانيوم معقمة (Dorco Blades)",
-                category: "CONSUMABLES",
-                usageType: "CONSUMABLE",
-                barcode: "DKN-BLADE-01",
-                barcodeType: "AUTO",
-                unit: "شفرة",
-                stockQty: 500,
-                centralStockQty: 5000,
-                minStockAlert: 50,
-                price: 0,
-                costPrice: 2,
+                productId: bladeProduct.id,
                 branchId: ticket.branchId,
+                ticketId: ticket.id,
+                specialistId: ticket.specialistId,
+                serviceName: "حلاقة وتحديد ذقن بالموس",
+                quantityConsumed: 1,
+                unit: bladeProduct.unit || "شفرة",
+                reason: "AUTO_SERVICE_RULE",
+                date: today,
+                notes: `خصم آلي: 1 ${bladeProduct.unit || "شفرة"} لتذكرة #${ticket.ticketNumber} للعميل (${ticket.customerName})`,
               },
             });
           }
-
-          // Decrement 1 blade from branch stock
-          await prisma.product.update({
-            where: { id: bladeProduct.id },
-            data: { stockQty: { decrement: 1 } },
-          });
-
-          // Log in MaterialConsumptionLog
-          const today = new Date().toISOString().split("T")[0];
-          await prisma.materialConsumptionLog.create({
-            data: {
-              productId: bladeProduct.id,
-              branchId: ticket.branchId,
-              ticketId: ticket.id,
-              specialistId: ticket.specialistId,
-              serviceName: "حلاقة وتحديد ذقن بالموس",
-              quantityConsumed: 1,
-              unit: "شفرة",
-              reason: "AUTO_SERVICE_RULE",
-              date: today,
-              notes: `خصم آلي: 1 شفرة حلاقة معقمة لتذكرة #${ticket.ticketNumber} للعميل (${ticket.customerName})`,
-            },
-          });
         }
       } catch (matErr) {
         console.error("Auto material consumption error:", matErr);
