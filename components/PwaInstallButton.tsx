@@ -377,7 +377,7 @@ export default function PwaInstallButton({
 
                   {/* Primary Real APK Install Button — Works on ALL Android Tablets even without Play Store/Chrome WebAPK */}
                   <a
-                    href="https://github.com/hamzaovet/dakn-elbasha/releases/latest/download/albasha-vip.apk"
+                    href="https://github.com/orcaerpeg-netizen/dakn-elbasha/releases/latest/download/albasha-vip.apk"
                     download="AlBasha-VIP.apk"
                     className="touch-manipulation w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-black font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/25 active:scale-95 transition-all cursor-pointer"
                   >

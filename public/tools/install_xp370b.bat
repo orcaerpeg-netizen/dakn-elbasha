@@ -20,7 +20,7 @@ if exist "D:\Work\dakn-elbasha\public\drivers\Xprinter_XP370B_TSPL_Driver.zip" (
     copy /Y "D:\Work\dakn-elbasha\public\drivers\Xprinter_XP370B_TSPL_Driver.zip" "%ZIP_FILE%" >nul
 ) else (
     echo Downloading official driver package from server...
-    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://dakn-elbasha.vercel.app/drivers/Xprinter_XP370B_TSPL_Driver.zip' -OutFile '%ZIP_FILE%'"
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://dakn-elbasha-flame.vercel.app/drivers/Xprinter_XP370B_TSPL_Driver.zip' -OutFile '%ZIP_FILE%'"
 )
 
 powershell -NoProfile -Command "Expand-Archive -Path '%ZIP_FILE%' -DestinationPath '%DRV_DIR%' -Force"

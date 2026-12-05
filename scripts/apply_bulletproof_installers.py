@@ -99,11 +99,11 @@ pause
 create_static_bat(
     brand_name="صالونات وسبا الباشا VIP",
     apps=[
-        {"id": "portal", "title": "صالونات وسبا الباشا VIP", "url": "https://dakn-elbasha.vercel.app/", "desc": "مجموعة صالونات وسبا الباشا VIP - دقن الباشا وحمام الباشا"},
-        {"id": "admin", "title": "لوحة إدارة صالونات الباشا", "url": "https://dakn-elbasha.vercel.app/login", "desc": "لوحة إدارة صالونات وطاقم الباشا"},
-        {"id": "coord", "title": "منسق صالة الباشا VIP", "url": "https://dakn-elbasha.vercel.app/coordinator", "desc": "شاشة منسق صالة وحجوزات الباشا"}
+        {"id": "portal", "title": "صالونات وسبا الباشا VIP", "url": "https://dakn-elbasha-flame.vercel.app/", "desc": "مجموعة صالونات وسبا الباشا VIP - دقن الباشا وحمام الباشا"},
+        {"id": "admin", "title": "لوحة إدارة صالونات الباشا", "url": "https://dakn-elbasha-flame.vercel.app/login", "desc": "لوحة إدارة صالونات وطاقم الباشا"},
+        {"id": "coord", "title": "منسق صالة الباشا VIP", "url": "https://dakn-elbasha-flame.vercel.app/coordinator", "desc": "شاشة منسق صالة وحجوزات الباشا"}
     ],
-    base_url="https://dakn-elbasha.vercel.app",
+    base_url="https://dakn-elbasha-flame.vercel.app",
     out_path=r"D:\Work\dakn-elbasha\public\Install-DaknElBasha.bat",
     icon_name="basha.ico",
     color="0E"

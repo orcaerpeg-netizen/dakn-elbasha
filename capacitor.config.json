@@ -3,7 +3,7 @@
   "appName": "الباشا VIP",
   "webDir": "capacitor-web",
   "server": {
-    "url": "https://dakn-elbasha-flame.vercel.app](https://dakn-elbasha-flame.vercel.app",
+    "url": "https://dakn-elbasha-flame.vercel.app",
     "cleartext": true
   },
   "android": {

@@ -288,7 +288,7 @@ export default function CardQRModal({
         {/* MODAL ACTIONS */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <p className="text-xs text-slate-400 font-mono">
-            النطاق النشط: <span className="text-amber-400 font-bold">{originUrl || "dakn-elbasha-vip.netlify.app"}</span>
+            النطاق النشط: <span className="text-amber-400 font-bold">{originUrl || "dakn-elbasha-flame.vercel.app"}</span>
           </p>
 
           <div className="flex items-center gap-2">

@@ -6,7 +6,7 @@ export async function GET(req: NextRequest) {
   const host =
     req.headers.get("x-forwarded-host") ||
     req.headers.get("host") ||
-    "dakn-elbasha-vip.netlify.app";
+    "dakn-elbasha-flame.vercel.app";
   const proto = req.headers.get("x-forwarded-proto") || "https";
   const cleanOrigin = `${proto}://${host}`.replace(/\/+$/, "");
 
