@@ -32,6 +32,7 @@ import {
   Coffee,
   CreditCard,
   Link2,
+  Star,
 } from "lucide-react";
 import { playAttendanceChime } from "@/lib/attendance-sound";
 
@@ -557,6 +558,20 @@ export default function SpecialistChairPage() {
     } finally {
       setSubmittingAddon(false);
     }
+  };
+
+  // Toggle Service Favorite ★
+  const handleToggleFavorite = async (srv: any, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nextFav = !srv.isFavorite;
+    setServices((prev) => prev.map((x) => (x.id === srv.id ? { ...x, isFavorite: nextFav } : x)));
+    try {
+      await fetch("/api/services", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: srv.id, isFavorite: nextFav }),
+      });
+    } catch {}
   };
 
   // Add Service To Active Ticket (One-Tap!)
@@ -1121,10 +1136,37 @@ export default function SpecialistChairPage() {
                 </div>
               </div>
 
+              {/* Pinned Favorite Services Strip (Most Requested) */}
+              {services.some((s) => s.isFavorite) && (
+                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-amber-300">
+                    <Star className="w-3.5 h-3.5" fill="currentColor" />
+                    <span>الخدمات المفضلة (الأكثر طلباً):</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {services
+                      .filter((s) => s.isFavorite)
+                      .map((fav) => (
+                        <button
+                          key={`fav-${fav.id}`}
+                          type="button"
+                          onClick={() => handleAddService(fav)}
+                          disabled={actionLoading}
+                          className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-50"
+                        >
+                          <span>+ {fav.nameAr}</span>
+                          <span className="font-mono text-[10px] opacity-80">({fav.price} ج)</span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+
               {/* Category Filter Tabs */}
               <div className="flex flex-wrap items-center gap-1.5 border-b border-white/5 pb-2">
                 {[
                   { id: "ALL", label: "جميع الخدمات 💈" },
+                  { id: "FAVORITES", label: `⭐ المفضلة (${services.filter((s) => s.isFavorite).length})` },
                   { id: "OFFERS", label: `العروض الملكية 👑 (${offers.length})` },
                   { id: "HAIR", label: "شعر ✂️" },
                   { id: "BEARD", label: "دقن 🧔" },
@@ -1223,21 +1265,41 @@ export default function SpecialistChairPage() {
                     const branchServices = services.filter((s) => allowed.includes(s.category));
 
                     return branchServices
-                      .filter((s) => selectedCategory === "ALL" || s.category === selectedCategory)
+                      .filter((s) =>
+                        selectedCategory === "FAVORITES"
+                          ? Boolean(s.isFavorite)
+                          : selectedCategory === "ALL" || s.category === selectedCategory
+                      )
                       .map((srv) => (
-                        <button
+                        <div
                           key={srv.id}
-                          onClick={() => handleAddService(srv)}
-                          disabled={actionLoading}
-                          className="p-4 rounded-2xl bg-[#14141e] hover:bg-amber-500/15 border border-amber-500/20 hover:border-amber-400 transition text-right space-y-1.5 shadow-md flex flex-col justify-between group active:scale-95 disabled:opacity-50"
+                          onClick={() => !actionLoading && handleAddService(srv)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !actionLoading) handleAddService(srv);
+                          }}
+                          className="p-4 rounded-2xl bg-[#14141e] hover:bg-amber-500/15 border border-amber-500/20 hover:border-amber-400 transition text-right space-y-1.5 shadow-md flex flex-col justify-between group active:scale-95 cursor-pointer"
                         >
                           <div className="flex items-center justify-between w-full">
                             <span className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center text-xs font-bold group-hover:bg-amber-500 group-hover:text-black transition">
                               +
                             </span>
-                            <span className="text-[10px] text-slate-400 font-bold font-mono">
-                              {srv.durationMinutes || 30} د
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleFavorite(srv, e)}
+                                className={`p-1 rounded-lg transition cursor-pointer ${
+                                  srv.isFavorite ? "text-amber-400" : "text-slate-600 hover:text-amber-300"
+                                }`}
+                                title={srv.isFavorite ? "إزالة من المفضلة" : "تثبيت في المفضلة"}
+                              >
+                                <Star className="w-3.5 h-3.5" fill={srv.isFavorite ? "currentColor" : "none"} />
+                              </button>
+                              <span className="text-[10px] text-slate-400 font-bold font-mono">
+                                {srv.durationMinutes || 30} د
+                              </span>
+                            </div>
                           </div>
 
                           <div>
@@ -1254,7 +1316,7 @@ export default function SpecialistChairPage() {
                               {srv.price} ج.م
                             </span>
                           )}
-                        </button>
+                        </div>
                       ));
                   })()}
                 </div>

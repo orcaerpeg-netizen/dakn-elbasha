@@ -106,6 +106,8 @@ model Service {
   durationMinutes Int                @default(30)
   description     String?
   image           String?            // ImgBB URL
+  isFavorite      Boolean            @default(false)
+  materialRecipe  String?            // JSON array: [{ productId, barcode, nameAr, qty, unit }]
   sortOrder       Int                @default(0)
   isActive        Boolean            @default(true)
   createdAt       DateTime           @default(now())
@@ -374,6 +376,7 @@ model CashShift {
   
   handedTo          String             @default("المالك (Maestro)") // تم تسليم الفلوس لمين
   notes             String?
+  detailedSnapshot  String?            // JSON snapshot: servicesBreakdown, consumablesUsed, recipeComparison
   
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt

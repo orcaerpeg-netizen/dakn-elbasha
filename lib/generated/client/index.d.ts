@@ -7933,6 +7933,8 @@ export namespace Prisma {
     durationMinutes: number | null
     description: string | null
     image: string | null
+    isFavorite: boolean | null
+    materialRecipe: string | null
     sortOrder: number | null
     isActive: boolean | null
     createdAt: Date | null
@@ -7947,6 +7949,8 @@ export namespace Prisma {
     durationMinutes: number | null
     description: string | null
     image: string | null
+    isFavorite: boolean | null
+    materialRecipe: string | null
     sortOrder: number | null
     isActive: boolean | null
     createdAt: Date | null
@@ -7961,6 +7965,8 @@ export namespace Prisma {
     durationMinutes: number
     description: number
     image: number
+    isFavorite: number
+    materialRecipe: number
     sortOrder: number
     isActive: number
     createdAt: number
@@ -7989,6 +7995,8 @@ export namespace Prisma {
     durationMinutes?: true
     description?: true
     image?: true
+    isFavorite?: true
+    materialRecipe?: true
     sortOrder?: true
     isActive?: true
     createdAt?: true
@@ -8003,6 +8011,8 @@ export namespace Prisma {
     durationMinutes?: true
     description?: true
     image?: true
+    isFavorite?: true
+    materialRecipe?: true
     sortOrder?: true
     isActive?: true
     createdAt?: true
@@ -8017,6 +8027,8 @@ export namespace Prisma {
     durationMinutes?: true
     description?: true
     image?: true
+    isFavorite?: true
+    materialRecipe?: true
     sortOrder?: true
     isActive?: true
     createdAt?: true
@@ -8118,6 +8130,8 @@ export namespace Prisma {
     durationMinutes: number
     description: string | null
     image: string | null
+    isFavorite: boolean
+    materialRecipe: string | null
     sortOrder: number
     isActive: boolean
     createdAt: Date
@@ -8151,6 +8165,8 @@ export namespace Prisma {
     durationMinutes?: boolean
     description?: boolean
     image?: boolean
+    isFavorite?: boolean
+    materialRecipe?: boolean
     sortOrder?: boolean
     isActive?: boolean
     createdAt?: boolean
@@ -8165,6 +8181,8 @@ export namespace Prisma {
     durationMinutes?: boolean
     description?: boolean
     image?: boolean
+    isFavorite?: boolean
+    materialRecipe?: boolean
     sortOrder?: boolean
     isActive?: boolean
     createdAt?: boolean
@@ -8179,6 +8197,8 @@ export namespace Prisma {
     durationMinutes?: boolean
     description?: boolean
     image?: boolean
+    isFavorite?: boolean
+    materialRecipe?: boolean
     sortOrder?: boolean
     isActive?: boolean
     createdAt?: boolean
@@ -8193,12 +8213,14 @@ export namespace Prisma {
     durationMinutes?: boolean
     description?: boolean
     image?: boolean
+    isFavorite?: boolean
+    materialRecipe?: boolean
     sortOrder?: boolean
     isActive?: boolean
     createdAt?: boolean
   }
 
-  export type ServiceOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "nameAr" | "nameEn" | "category" | "price" | "durationMinutes" | "description" | "image" | "sortOrder" | "isActive" | "createdAt", ExtArgs["result"]["service"]>
+  export type ServiceOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "nameAr" | "nameEn" | "category" | "price" | "durationMinutes" | "description" | "image" | "isFavorite" | "materialRecipe" | "sortOrder" | "isActive" | "createdAt", ExtArgs["result"]["service"]>
 
   export type $ServicePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "Service"
@@ -8212,6 +8234,8 @@ export namespace Prisma {
       durationMinutes: number
       description: string | null
       image: string | null
+      isFavorite: boolean
+      materialRecipe: string | null
       sortOrder: number
       isActive: boolean
       createdAt: Date
@@ -8646,6 +8670,8 @@ export namespace Prisma {
     readonly durationMinutes: FieldRef<"Service", 'Int'>
     readonly description: FieldRef<"Service", 'String'>
     readonly image: FieldRef<"Service", 'String'>
+    readonly isFavorite: FieldRef<"Service", 'Boolean'>
+    readonly materialRecipe: FieldRef<"Service", 'String'>
     readonly sortOrder: FieldRef<"Service", 'Int'>
     readonly isActive: FieldRef<"Service", 'Boolean'>
     readonly createdAt: FieldRef<"Service", 'DateTime'>
@@ -19666,6 +19692,7 @@ export namespace Prisma {
     difference: number | null
     handedTo: string | null
     notes: string | null
+    detailedSnapshot: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -19692,6 +19719,7 @@ export namespace Prisma {
     difference: number | null
     handedTo: string | null
     notes: string | null
+    detailedSnapshot: string | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -19718,6 +19746,7 @@ export namespace Prisma {
     difference: number
     handedTo: number
     notes: number
+    detailedSnapshot: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -19776,6 +19805,7 @@ export namespace Prisma {
     difference?: true
     handedTo?: true
     notes?: true
+    detailedSnapshot?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -19802,6 +19832,7 @@ export namespace Prisma {
     difference?: true
     handedTo?: true
     notes?: true
+    detailedSnapshot?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -19828,6 +19859,7 @@ export namespace Prisma {
     difference?: true
     handedTo?: true
     notes?: true
+    detailedSnapshot?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -19941,6 +19973,7 @@ export namespace Prisma {
     difference: number
     handedTo: string
     notes: string | null
+    detailedSnapshot: string | null
     createdAt: Date
     updatedAt: Date
     _count: CashShiftCountAggregateOutputType | null
@@ -19986,6 +20019,7 @@ export namespace Prisma {
     difference?: boolean
     handedTo?: boolean
     notes?: boolean
+    detailedSnapshot?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     branch?: boolean | BranchDefaultArgs<ExtArgs>
@@ -20013,6 +20047,7 @@ export namespace Prisma {
     difference?: boolean
     handedTo?: boolean
     notes?: boolean
+    detailedSnapshot?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     branch?: boolean | BranchDefaultArgs<ExtArgs>
@@ -20040,6 +20075,7 @@ export namespace Prisma {
     difference?: boolean
     handedTo?: boolean
     notes?: boolean
+    detailedSnapshot?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     branch?: boolean | BranchDefaultArgs<ExtArgs>
@@ -20067,11 +20103,12 @@ export namespace Prisma {
     difference?: boolean
     handedTo?: boolean
     notes?: boolean
+    detailedSnapshot?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type CashShiftOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "shiftNumber" | "branchId" | "cashierName" | "openedAt" | "closedAt" | "status" | "ticketsCount" | "servicesTotal" | "retailTotal" | "cashCollected" | "visaCollected" | "instapayCollected" | "vodafoneCollected" | "advancesPayouts" | "expensesTotal" | "expectedCash" | "actualCash" | "difference" | "handedTo" | "notes" | "createdAt" | "updatedAt", ExtArgs["result"]["cashShift"]>
+  export type CashShiftOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "shiftNumber" | "branchId" | "cashierName" | "openedAt" | "closedAt" | "status" | "ticketsCount" | "servicesTotal" | "retailTotal" | "cashCollected" | "visaCollected" | "instapayCollected" | "vodafoneCollected" | "advancesPayouts" | "expensesTotal" | "expectedCash" | "actualCash" | "difference" | "handedTo" | "notes" | "detailedSnapshot" | "createdAt" | "updatedAt", ExtArgs["result"]["cashShift"]>
   export type CashShiftInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     branch?: boolean | BranchDefaultArgs<ExtArgs>
   }
@@ -20109,6 +20146,7 @@ export namespace Prisma {
       difference: number
       handedTo: string
       notes: string | null
+      detailedSnapshot: string | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["cashShift"]>
@@ -20556,6 +20594,7 @@ export namespace Prisma {
     readonly difference: FieldRef<"CashShift", 'Float'>
     readonly handedTo: FieldRef<"CashShift", 'String'>
     readonly notes: FieldRef<"CashShift", 'String'>
+    readonly detailedSnapshot: FieldRef<"CashShift", 'String'>
     readonly createdAt: FieldRef<"CashShift", 'DateTime'>
     readonly updatedAt: FieldRef<"CashShift", 'DateTime'>
   }
@@ -38606,6 +38645,8 @@ export namespace Prisma {
     durationMinutes: 'durationMinutes',
     description: 'description',
     image: 'image',
+    isFavorite: 'isFavorite',
+    materialRecipe: 'materialRecipe',
     sortOrder: 'sortOrder',
     isActive: 'isActive',
     createdAt: 'createdAt'
@@ -38843,6 +38884,7 @@ export namespace Prisma {
     difference: 'difference',
     handedTo: 'handedTo',
     notes: 'notes',
+    detailedSnapshot: 'detailedSnapshot',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -39636,6 +39678,8 @@ export namespace Prisma {
     durationMinutes?: IntFilter<"Service"> | number
     description?: StringNullableFilter<"Service"> | string | null
     image?: StringNullableFilter<"Service"> | string | null
+    isFavorite?: BoolFilter<"Service"> | boolean
+    materialRecipe?: StringNullableFilter<"Service"> | string | null
     sortOrder?: IntFilter<"Service"> | number
     isActive?: BoolFilter<"Service"> | boolean
     createdAt?: DateTimeFilter<"Service"> | Date | string
@@ -39650,6 +39694,8 @@ export namespace Prisma {
     durationMinutes?: SortOrder
     description?: SortOrderInput | SortOrder
     image?: SortOrderInput | SortOrder
+    isFavorite?: SortOrder
+    materialRecipe?: SortOrderInput | SortOrder
     sortOrder?: SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
@@ -39667,6 +39713,8 @@ export namespace Prisma {
     durationMinutes?: IntFilter<"Service"> | number
     description?: StringNullableFilter<"Service"> | string | null
     image?: StringNullableFilter<"Service"> | string | null
+    isFavorite?: BoolFilter<"Service"> | boolean
+    materialRecipe?: StringNullableFilter<"Service"> | string | null
     sortOrder?: IntFilter<"Service"> | number
     isActive?: BoolFilter<"Service"> | boolean
     createdAt?: DateTimeFilter<"Service"> | Date | string
@@ -39681,6 +39729,8 @@ export namespace Prisma {
     durationMinutes?: SortOrder
     description?: SortOrderInput | SortOrder
     image?: SortOrderInput | SortOrder
+    isFavorite?: SortOrder
+    materialRecipe?: SortOrderInput | SortOrder
     sortOrder?: SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
@@ -39703,6 +39753,8 @@ export namespace Prisma {
     durationMinutes?: IntWithAggregatesFilter<"Service"> | number
     description?: StringNullableWithAggregatesFilter<"Service"> | string | null
     image?: StringNullableWithAggregatesFilter<"Service"> | string | null
+    isFavorite?: BoolWithAggregatesFilter<"Service"> | boolean
+    materialRecipe?: StringNullableWithAggregatesFilter<"Service"> | string | null
     sortOrder?: IntWithAggregatesFilter<"Service"> | number
     isActive?: BoolWithAggregatesFilter<"Service"> | boolean
     createdAt?: DateTimeWithAggregatesFilter<"Service"> | Date | string
@@ -40806,6 +40858,7 @@ export namespace Prisma {
     difference?: FloatFilter<"CashShift"> | number
     handedTo?: StringFilter<"CashShift"> | string
     notes?: StringNullableFilter<"CashShift"> | string | null
+    detailedSnapshot?: StringNullableFilter<"CashShift"> | string | null
     createdAt?: DateTimeFilter<"CashShift"> | Date | string
     updatedAt?: DateTimeFilter<"CashShift"> | Date | string
     branch?: XOR<BranchScalarRelationFilter, BranchWhereInput>
@@ -40833,6 +40886,7 @@ export namespace Prisma {
     difference?: SortOrder
     handedTo?: SortOrder
     notes?: SortOrderInput | SortOrder
+    detailedSnapshot?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     branch?: BranchOrderByWithRelationInput
@@ -40863,6 +40917,7 @@ export namespace Prisma {
     difference?: FloatFilter<"CashShift"> | number
     handedTo?: StringFilter<"CashShift"> | string
     notes?: StringNullableFilter<"CashShift"> | string | null
+    detailedSnapshot?: StringNullableFilter<"CashShift"> | string | null
     createdAt?: DateTimeFilter<"CashShift"> | Date | string
     updatedAt?: DateTimeFilter<"CashShift"> | Date | string
     branch?: XOR<BranchScalarRelationFilter, BranchWhereInput>
@@ -40890,6 +40945,7 @@ export namespace Prisma {
     difference?: SortOrder
     handedTo?: SortOrder
     notes?: SortOrderInput | SortOrder
+    detailedSnapshot?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: CashShiftCountOrderByAggregateInput
@@ -40924,6 +40980,7 @@ export namespace Prisma {
     difference?: FloatWithAggregatesFilter<"CashShift"> | number
     handedTo?: StringWithAggregatesFilter<"CashShift"> | string
     notes?: StringNullableWithAggregatesFilter<"CashShift"> | string | null
+    detailedSnapshot?: StringNullableWithAggregatesFilter<"CashShift"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"CashShift"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"CashShift"> | Date | string
   }
@@ -42996,6 +43053,8 @@ export namespace Prisma {
     durationMinutes?: number
     description?: string | null
     image?: string | null
+    isFavorite?: boolean
+    materialRecipe?: string | null
     sortOrder?: number
     isActive?: boolean
     createdAt?: Date | string
@@ -43010,6 +43069,8 @@ export namespace Prisma {
     durationMinutes?: number
     description?: string | null
     image?: string | null
+    isFavorite?: boolean
+    materialRecipe?: string | null
     sortOrder?: number
     isActive?: boolean
     createdAt?: Date | string
@@ -43024,6 +43085,8 @@ export namespace Prisma {
     durationMinutes?: IntFieldUpdateOperationsInput | number
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    isFavorite?: BoolFieldUpdateOperationsInput | boolean
+    materialRecipe?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -43038,6 +43101,8 @@ export namespace Prisma {
     durationMinutes?: IntFieldUpdateOperationsInput | number
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    isFavorite?: BoolFieldUpdateOperationsInput | boolean
+    materialRecipe?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -43052,6 +43117,8 @@ export namespace Prisma {
     durationMinutes?: number
     description?: string | null
     image?: string | null
+    isFavorite?: boolean
+    materialRecipe?: string | null
     sortOrder?: number
     isActive?: boolean
     createdAt?: Date | string
@@ -43066,6 +43133,8 @@ export namespace Prisma {
     durationMinutes?: IntFieldUpdateOperationsInput | number
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    isFavorite?: BoolFieldUpdateOperationsInput | boolean
+    materialRecipe?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -43080,6 +43149,8 @@ export namespace Prisma {
     durationMinutes?: IntFieldUpdateOperationsInput | number
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    isFavorite?: BoolFieldUpdateOperationsInput | boolean
+    materialRecipe?: NullableStringFieldUpdateOperationsInput | string | null
     sortOrder?: IntFieldUpdateOperationsInput | number
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -44396,6 +44467,7 @@ export namespace Prisma {
     difference?: number
     handedTo?: string
     notes?: string | null
+    detailedSnapshot?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     branch: BranchCreateNestedOneWithoutShiftsInput
@@ -44423,6 +44495,7 @@ export namespace Prisma {
     difference?: number
     handedTo?: string
     notes?: string | null
+    detailedSnapshot?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -44448,6 +44521,7 @@ export namespace Prisma {
     difference?: FloatFieldUpdateOperationsInput | number
     handedTo?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
+    detailedSnapshot?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     branch?: BranchUpdateOneRequiredWithoutShiftsNestedInput
@@ -44475,6 +44549,7 @@ export namespace Prisma {
     difference?: FloatFieldUpdateOperationsInput | number
     handedTo?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
+    detailedSnapshot?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -44501,6 +44576,7 @@ export namespace Prisma {
     difference?: number
     handedTo?: string
     notes?: string | null
+    detailedSnapshot?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -44526,6 +44602,7 @@ export namespace Prisma {
     difference?: FloatFieldUpdateOperationsInput | number
     handedTo?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
+    detailedSnapshot?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -44552,6 +44629,7 @@ export namespace Prisma {
     difference?: FloatFieldUpdateOperationsInput | number
     handedTo?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
+    detailedSnapshot?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -47031,6 +47109,8 @@ export namespace Prisma {
     durationMinutes?: SortOrder
     description?: SortOrder
     image?: SortOrder
+    isFavorite?: SortOrder
+    materialRecipe?: SortOrder
     sortOrder?: SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
@@ -47051,6 +47131,8 @@ export namespace Prisma {
     durationMinutes?: SortOrder
     description?: SortOrder
     image?: SortOrder
+    isFavorite?: SortOrder
+    materialRecipe?: SortOrder
     sortOrder?: SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
@@ -47065,6 +47147,8 @@ export namespace Prisma {
     durationMinutes?: SortOrder
     description?: SortOrder
     image?: SortOrder
+    isFavorite?: SortOrder
+    materialRecipe?: SortOrder
     sortOrder?: SortOrder
     isActive?: SortOrder
     createdAt?: SortOrder
@@ -47845,6 +47929,7 @@ export namespace Prisma {
     difference?: SortOrder
     handedTo?: SortOrder
     notes?: SortOrder
+    detailedSnapshot?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -47886,6 +47971,7 @@ export namespace Prisma {
     difference?: SortOrder
     handedTo?: SortOrder
     notes?: SortOrder
+    detailedSnapshot?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -47912,6 +47998,7 @@ export namespace Prisma {
     difference?: SortOrder
     handedTo?: SortOrder
     notes?: SortOrder
+    detailedSnapshot?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -51344,6 +51431,7 @@ export namespace Prisma {
     difference?: number
     handedTo?: string
     notes?: string | null
+    detailedSnapshot?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -51369,6 +51457,7 @@ export namespace Prisma {
     difference?: number
     handedTo?: string
     notes?: string | null
+    detailedSnapshot?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -52251,6 +52340,7 @@ export namespace Prisma {
     difference?: FloatFilter<"CashShift"> | number
     handedTo?: StringFilter<"CashShift"> | string
     notes?: StringNullableFilter<"CashShift"> | string | null
+    detailedSnapshot?: StringNullableFilter<"CashShift"> | string | null
     createdAt?: DateTimeFilter<"CashShift"> | Date | string
     updatedAt?: DateTimeFilter<"CashShift"> | Date | string
   }
@@ -57461,6 +57551,7 @@ export namespace Prisma {
     difference?: number
     handedTo?: string
     notes?: string | null
+    detailedSnapshot?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -58193,6 +58284,7 @@ export namespace Prisma {
     difference?: FloatFieldUpdateOperationsInput | number
     handedTo?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
+    detailedSnapshot?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -58218,6 +58310,7 @@ export namespace Prisma {
     difference?: FloatFieldUpdateOperationsInput | number
     handedTo?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
+    detailedSnapshot?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -58243,6 +58336,7 @@ export namespace Prisma {
     difference?: FloatFieldUpdateOperationsInput | number
     handedTo?: StringFieldUpdateOperationsInput | string
     notes?: NullableStringFieldUpdateOperationsInput | string | null
+    detailedSnapshot?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }

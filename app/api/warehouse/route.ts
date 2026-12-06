@@ -48,6 +48,26 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, products });
     }
 
+    // 1.1 LOOKUP FIXED BARCODE ACROSS ALL WAREHOUSES (CENTRAL + ALL BRANCHES)
+    if (action === "lookup_barcode") {
+      const code = (searchParams.get("barcode") || "").trim();
+      if (!code) {
+        return NextResponse.json({ success: false, error: "الباركود مطلوب" }, { status: 400 });
+      }
+      const matches = await prisma.product.findMany({
+        where: { barcode: code, isActive: true },
+        include: { branch: { select: { id: true, name: true, code: true } } },
+        orderBy: { createdAt: "asc" },
+      });
+      const master = matches.find((m) => !m.branchId) || matches[0] || null;
+      return NextResponse.json({
+        success: true,
+        found: Boolean(master),
+        master,
+        copies: matches,
+      });
+    }
+
     // 2. GENERATE NEW UNIQUE BARCODE
     if (action === "generate_barcode") {
       const barcode = await generateUniqueBarcode();
@@ -390,7 +410,12 @@ export async function POST(req: Request) {
         include: { product: true },
       });
 
-      // 2. Update Product Inventory
+      // 2. Update Product Inventory SAFELY (Never overwrite Central product's branchId!)
+      const srcProduct = await prisma.product.findUnique({ where: { id: productId } });
+      if (!srcProduct) {
+        return NextResponse.json({ success: false, error: "الصنف غير موجود" }, { status: 404 });
+      }
+
       if (!destination || destination === "CENTRAL") {
         await prisma.product.update({
           where: { id: productId },
@@ -399,18 +424,187 @@ export async function POST(req: Request) {
             ...(cost > 0 ? { costPrice: cost } : {}),
           },
         });
-      } else {
+      } else if (srcProduct.branchId === destination) {
         await prisma.product.update({
-          where: { id: productId },
+          where: { id: srcProduct.id },
           data: {
             stockQty: { increment: qty },
-            branchId: destination,
             ...(cost > 0 ? { costPrice: cost } : {}),
+          },
+        });
+      } else {
+        const matchConditions: any[] = [{ nameAr: srcProduct.nameAr }];
+        if (srcProduct.barcode) matchConditions.unshift({ barcode: srcProduct.barcode });
+
+        const existingBranchCopy = await prisma.product.findFirst({
+          where: {
+            branchId: destination,
+            isActive: true,
+            OR: matchConditions,
+          },
+        });
+
+        if (existingBranchCopy) {
+          await prisma.product.update({
+            where: { id: existingBranchCopy.id },
+            data: {
+              stockQty: { increment: qty },
+              barcode: srcProduct.barcode || existingBranchCopy.barcode,
+              price: srcProduct.price,
+              ...(cost > 0 ? { costPrice: cost } : { costPrice: srcProduct.costPrice }),
+              usageType: srcProduct.usageType,
+              unit: srcProduct.unit,
+              category: srcProduct.category,
+            },
+          });
+        } else {
+          await prisma.product.create({
+            data: {
+              branchId: destination,
+              nameAr: srcProduct.nameAr,
+              category: srcProduct.category,
+              price: srcProduct.price,
+              costPrice: cost > 0 ? cost : srcProduct.costPrice,
+              stockQty: qty,
+              centralStockQty: 0,
+              minStockAlert: srcProduct.minStockAlert,
+              image: srcProduct.image,
+              barcode: srcProduct.barcode,
+              barcodeType: srcProduct.barcodeType,
+              usageType: srcProduct.usageType,
+              unit: srcProduct.unit,
+              consumptionRule: srcProduct.consumptionRule,
+              estimatedUsesPerUnit: srcProduct.estimatedUsesPerUnit,
+              isActive: true,
+            },
+          });
+        }
+      }
+
+      return NextResponse.json({ success: true, purchase });
+    }
+
+    // 2.1 BRANCH OPENING STOCK / DIRECT BARCODE ENTRY (Fixed SKU Barcode Across All Warehouses!)
+    if (action === "branch_opening_stock") {
+      const {
+        branchId,
+        barcode,
+        barcodeType,
+        nameAr,
+        category,
+        usageType,
+        unit,
+        price,
+        costPrice,
+        quantity,
+        minStockAlert,
+        recordedBy,
+        notes,
+      } = body;
+
+      const qty = Number(quantity || 0);
+      if (!branchId || qty <= 0) {
+        return NextResponse.json({ success: false, error: "يرجى تحديد الفرع وكمية الرصيد الافتتاحي" }, { status: 400 });
+      }
+
+      let resolvedBarcode = (barcode || "").trim();
+      let masterProduct: any = null;
+
+      if (resolvedBarcode) {
+        const matches = await prisma.product.findMany({
+          where: { barcode: resolvedBarcode, isActive: true },
+          orderBy: { createdAt: "asc" },
+        });
+        masterProduct = matches.find((m) => !m.branchId) || matches[0] || null;
+      }
+
+      if (!masterProduct) {
+        if (!nameAr || !String(nameAr).trim()) {
+          return NextResponse.json({ success: false, error: "اسم الصنف مطلوب لترصيد منتج جديد بالباركود" }, { status: 400 });
+        }
+        if (!resolvedBarcode && barcodeType !== "EXISTING") {
+          resolvedBarcode = await generateUniqueBarcode();
+        }
+        masterProduct = await prisma.product.create({
+          data: {
+            branchId: null,
+            nameAr: String(nameAr).trim(),
+            category: category || "STYLING",
+            usageType: usageType || "RETAIL",
+            unit: unit || "قطعة",
+            price: Number(price || 0),
+            costPrice: Number(costPrice || 0),
+            centralStockQty: 0,
+            stockQty: 0,
+            minStockAlert: Number(minStockAlert || 5),
+            barcode: resolvedBarcode || null,
+            barcodeType: barcodeType === "EXISTING" ? "EXISTING" : "AUTO",
+            isActive: true,
           },
         });
       }
 
-      return NextResponse.json({ success: true, purchase });
+      const branchMatchConds: any[] = [{ nameAr: masterProduct.nameAr }];
+      if (masterProduct.barcode) branchMatchConds.unshift({ barcode: masterProduct.barcode });
+
+      let branchCopy = await prisma.product.findFirst({
+        where: { branchId, isActive: true, OR: branchMatchConds },
+      });
+
+      if (branchCopy) {
+        branchCopy = await prisma.product.update({
+          where: { id: branchCopy.id },
+          data: {
+            stockQty: { increment: qty },
+            barcode: masterProduct.barcode || branchCopy.barcode,
+            ...(price !== undefined && price !== "" ? { price: Number(price) } : {}),
+            ...(costPrice !== undefined && costPrice !== "" ? { costPrice: Number(costPrice) } : {}),
+          },
+        });
+      } else {
+        branchCopy = await prisma.product.create({
+          data: {
+            branchId,
+            nameAr: masterProduct.nameAr,
+            category: masterProduct.category,
+            usageType: masterProduct.usageType,
+            unit: masterProduct.unit,
+            price: price !== undefined && price !== "" ? Number(price) : masterProduct.price,
+            costPrice: costPrice !== undefined && costPrice !== "" ? Number(costPrice) : masterProduct.costPrice,
+            stockQty: qty,
+            centralStockQty: 0,
+            minStockAlert: masterProduct.minStockAlert,
+            barcode: masterProduct.barcode,
+            barcodeType: masterProduct.barcodeType,
+            image: masterProduct.image,
+            isActive: true,
+          },
+        });
+      }
+
+      const invNum = `OPEN-BR-${Date.now().toString().slice(-6)}`;
+      await prisma.stockPurchase.create({
+        data: {
+          invoiceNumber: invNum,
+          type: "OPENING_BALANCE",
+          supplierName: "جرد رصيد أول المدة بالفرع",
+          productId: masterProduct.id,
+          quantity: qty,
+          costPrice: branchCopy.costPrice,
+          totalCost: qty * branchCopy.costPrice,
+          destination: branchId,
+          notes: notes || `جرد افتتاحي مباشر بالفرع (باركود ثابت: ${masterProduct.barcode || "-"})`,
+          recordedBy: recordedBy || "كاشير / مدير الفرع",
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        product: branchCopy,
+        master: masterProduct,
+        barcode: masterProduct.barcode,
+        message: `✅ تم ترصيد (+${qty} ${branchCopy.unit}) من "${branchCopy.nameAr}" برصيد الفرع والباركود الثابت [${branchCopy.barcode || "-"}]`,
+      });
     }
 
     // 3. DISPATCH BATCH / SINGLE TRANSFER TO BRANCH (Creates PENDING_RECEIPT list for Branch Cashier!)

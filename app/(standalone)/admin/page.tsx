@@ -16,6 +16,7 @@ import AdminNewBookingModal from "@/components/AdminNewBookingModal";
 import BuffetOwnerAdminTab from "@/components/BuffetOwnerAdminTab";
 import CustomerCrmTab from "@/components/CustomerCrmTab";
 import CrossBranchPackagesPanel from "@/components/CrossBranchPackagesPanel";
+import ServiceRecipesPanel from "@/components/ServiceRecipesPanel";
 import { clearStaffSession, isBigFourRole, readStaffSession } from "@/lib/staff-session";
 import {
   FolderArchive,
@@ -73,6 +74,8 @@ import {
   Wallet,
   Coffee,
   Layers,
+  FlaskConical,
+  Star,
 } from "lucide-react";
 import { computeBookingTiming } from "@/lib/booking-time";
 
@@ -140,7 +143,7 @@ export default function AdminPage() {
 
   // Printer Diagnostics State
   const [showPrinterDiagnosticsModal, setShowPrinterDiagnosticsModal] = useState<boolean>(false);
-  const [settingsSubSection, setSettingsSubSection] = useState<"general" | "printers">("general");
+  const [settingsSubSection, setSettingsSubSection] = useState<"general" | "printers" | "recipes">("general");
 
   const handleSelectLedgerSpecialist = (id: string) => {
     selectedLedgerSpecialistIdRef.current = id;
@@ -1658,6 +1661,21 @@ export default function AdminPage() {
       const data = await res.json();
       if (data.success) {
         await loadAllData();
+      }
+    } catch {}
+  };
+
+  const handleToggleServiceFavorite = async (srv: any) => {
+    try {
+      const res = await fetch("/api/services", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: srv.id, isFavorite: !srv.isFavorite }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        await loadAllData();
+        showToast("success", !srv.isFavorite ? `⭐ تم تثبيت "${srv.nameAr}" في المفضلة` : `تم إزالة "${srv.nameAr}" من المفضلة`);
       }
     } catch {}
   };
@@ -5070,6 +5088,18 @@ export default function AdminPage() {
 
                       <div className="flex items-center gap-1.5">
                         <button
+                          type="button"
+                          onClick={() => handleToggleServiceFavorite(srv)}
+                          className={`p-1.5 rounded-xl border transition cursor-pointer ${
+                            srv.isFavorite
+                              ? "bg-amber-500 text-slate-950 border-amber-400"
+                              : "bg-white/5 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 border-white/10"
+                          }`}
+                          title={srv.isFavorite ? "إزالة من قائمة المفضلة" : "تثبيت في المفضلة للكاشير والمختص"}
+                        >
+                          <Star className="w-3.5 h-3.5" fill={srv.isFavorite ? "currentColor" : "none"} />
+                        </button>
+                        <button
                           onClick={() => handleOpenEditService(srv)}
                           className={`py-1.5 px-3 rounded-xl border text-xs font-bold flex items-center gap-1 transition ${
                             isWomenTheme
@@ -5669,8 +5699,8 @@ export default function AdminPage() {
               </button>
             </div>
 
-            {/* Sub-Section Navigation: General Settings vs Printer Management Suite */}
-            <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+            {/* Sub-Section Navigation: General Settings vs Printer Management Suite vs Service Material Recipes */}
+            <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
               <button
                 type="button"
                 onClick={() => setSettingsSubSection("general")}
@@ -5699,10 +5729,25 @@ export default function AdminPage() {
                   جديد ⚡
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setSettingsSubSection("recipes")}
+                className={`py-2 px-5 rounded-2xl font-black text-xs transition flex items-center gap-2 cursor-pointer ${
+                  settingsSubSection === "recipes"
+                    ? "bg-sky-500 text-slate-950 shadow-lg shadow-sky-500/25"
+                    : "bg-[#14141e] hover:bg-[#1c1c28] text-slate-300 border border-white/10"
+                }`}
+              >
+                <FlaskConical className="w-4 h-4" />
+                <span>ريسبي استهلاك الخامات (لكل خدمة) 🧪</span>
+              </button>
             </div>
 
             {settingsSubSection === "printers" ? (
               <PrinterDiagnosticsTool isModal={false} defaultBranch={activeBranchId} />
+            ) : settingsSubSection === "recipes" ? (
+              <ServiceRecipesPanel services={services} onRefresh={loadAllData} isWomenTheme={isWomenTheme} />
             ) : (
               <form onSubmit={handleSaveSettings} className="space-y-6">
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

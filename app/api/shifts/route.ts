@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { computeShiftDetailedAnalytics } from "@/lib/shift-analytics";
 
 export async function GET(req: Request) {
   try {
@@ -163,6 +164,26 @@ export async function GET(req: Request) {
     });
     const refundedTotal = refundedList.reduce((sum, r) => sum + Number(r.finalAmount || 0), 0);
 
+    // Fetch service catalog + consumption logs during this shift for Detailed Audit & Recipe comparison
+    const consumptionWhere: any = { createdAt: { gte: shiftSince } };
+    if (branchId && branchId !== "ALL") {
+      consumptionWhere.branchId = branchId;
+    }
+    const [servicesCatalog, consumptionLogs] = await Promise.all([
+      prisma.service.findMany({ where: { isActive: true } }),
+      prisma.materialConsumptionLog.findMany({
+        where: consumptionWhere,
+        include: { product: { select: { id: true, nameAr: true, barcode: true, unit: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+    const { servicesBreakdown, consumablesUsed, recipeComparison } = computeShiftDetailedAnalytics(
+      completedTickets,
+      servicesCatalog,
+      consumptionLogs
+    );
+
     const liveStats = {
       ticketsCount: completedTickets.length,
       servicesTotal,
@@ -173,6 +194,9 @@ export async function GET(req: Request) {
       refundedCount: refundedList.length,
       refundedTotal,
       refundedTickets: refundedList,
+      servicesBreakdown,
+      consumablesUsed,
+      recipeComparison,
       totalRevenue: servicesTotal + retailTotal - discountsTotal + tipsTotal,
       cashCollected,
       visaCollected,
@@ -257,6 +281,7 @@ export async function POST(req: Request) {
         vodafoneCollected,
         advancesPayouts,
         expensesTotal,
+        detailedSnapshot,
       } = body;
 
       if (actualCash === undefined || !handedTo) {
@@ -287,6 +312,14 @@ export async function POST(req: Request) {
         difference,
         handedTo: handedTo.trim(),
         notes: notes?.trim() || null,
+        ...(detailedSnapshot !== undefined
+          ? {
+              detailedSnapshot:
+                typeof detailedSnapshot === "string"
+                  ? detailedSnapshot
+                  : JSON.stringify(detailedSnapshot),
+            }
+          : {}),
       };
 
       let targetShiftId: string | null = shiftId || null;

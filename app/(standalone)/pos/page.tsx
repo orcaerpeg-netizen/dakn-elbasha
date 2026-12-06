@@ -38,12 +38,16 @@ import {
   Coffee,
   Package,
   Truck,
+  Star,
+  Archive,
 } from "lucide-react";
 import QRCode from "qrcode";
 import { generateCode128Svg } from "@/lib/barcode-svg";
 import { playAttendanceChime } from "@/lib/attendance-sound";
 import PrinterDiagnosticsTool from "@/components/PrinterDiagnosticsTool";
 import PwaInstallButton from "@/components/PwaInstallButton";
+import BranchWarehouseModal from "@/components/BranchWarehouseModal";
+import ShiftDetailedReportModal, { buildShiftDetailedHtmlReport } from "@/components/ShiftDetailedReportModal";
 import TicketManagePanel from "@/components/TicketManagePanel";
 import HammamPrepayModal from "@/components/HammamPrepayModal";
 import HammamAddonModal from "@/components/HammamAddonModal";
@@ -294,6 +298,9 @@ export default function CashierPosPage() {
   });
   const [closingShift, setClosingShift] = useState<boolean>(false);
   const [lastClosedShift, setLastClosedShift] = useState<any>(null);
+  const [archivedShifts, setArchivedShifts] = useState<any[]>([]);
+  const [showBranchWarehouseModal, setShowBranchWarehouseModal] = useState<boolean>(false);
+  const [showShiftReportPreviewModal, setShowShiftReportPreviewModal] = useState<boolean>(false);
 
   // Quick Advance Modal State
   const [showAdvanceModal, setShowAdvanceModal] = useState<boolean>(false);
@@ -497,7 +504,7 @@ export default function CashierPosPage() {
     if (isFetchingRef.current) return;
     // Pause polling if tab is hidden or modal is open to eliminate any UI lag or database lock
     if (typeof document !== "undefined" && document.hidden) return;
-    if (showReceiptModal || showCloseShiftModal || showAdmitModal || showTreasuryModal || showAdvanceModal || showCancelRequestModal || showPrepayModal || showAddonModal || showTicketHistoryModal || showIncomingStockModal) return;
+    if (showReceiptModal || showCloseShiftModal || showAdmitModal || showTreasuryModal || showAdvanceModal || showCancelRequestModal || showPrepayModal || showAddonModal || showTicketHistoryModal || showIncomingStockModal || showBranchWarehouseModal || showShiftReportPreviewModal) return;
 
     try {
       isFetchingRef.current = true;
@@ -776,6 +783,7 @@ export default function CashierPosPage() {
       if (data.success) {
         setShiftStats(data.liveStats);
         setOpenShift(data.openShift);
+        setArchivedShifts(data.shifts || []);
         setShiftForm({
           actualCash: data.liveStats?.expectedCash || 0,
           handedTo: isWomenTheme
@@ -825,6 +833,13 @@ export default function CashierPosPage() {
           vodafoneCollected: shiftStats?.vodafoneCollected || 0,
           advancesPayouts: shiftStats?.advancesPayouts || 0,
           expensesTotal: shiftStats?.expensesTotal || 0,
+          detailedSnapshot: {
+            servicesBreakdown: shiftStats?.servicesBreakdown || [],
+            consumablesUsed: shiftStats?.consumablesUsed || [],
+            recipeComparison: shiftStats?.recipeComparison || [],
+            discountsTotal: shiftStats?.discountsTotal || 0,
+            tipsTotal: shiftStats?.tipsTotal || 0,
+          },
         }),
       });
       const data = await res.json();
@@ -2202,151 +2217,40 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
     printHtmlViaHiddenFrame(zReportHtml);
   };
 
-  // 5. Shift Handover A4 Full Corporate Audit Report
+  // 5. Shift Handover A4 Full Corporate Audit Report (with Services Breakdown & Materials Audit)
   const executePrintShiftA4Report = (shiftData: any, stats: any) => {
-    const {
-      s,
-      st,
-      branchName,
-      openTimeStr,
-      closeTimeStr,
-      cashierDisplay,
-      servicesRev,
-      retailRev,
-      discountsVal,
-      tipsVal,
-      netVal,
-      cashVal,
-      visaVal,
-      instapayVal,
-      vodafoneVal,
-      advancesVal,
-      expensesVal,
-      expectedCashVal,
-      actualCashVal,
-      handedToDisplay,
-    } = resolveShiftReportContext(shiftData, stats);
-
+    const ctx = resolveShiftReportContext(shiftData, stats);
+    const html = buildShiftDetailedHtmlReport({
+      shiftNumber: ctx.s.shiftNumber || 1,
+      branchName: ctx.branchName,
+      cashierDisplay: ctx.cashierDisplay,
+      handedToDisplay: shiftForm.handedTo || ctx.handedToDisplay,
+      openTimeStr: ctx.openTimeStr,
+      closeTimeStr: ctx.closeTimeStr,
+      servicesRev: ctx.servicesRev,
+      retailRev: ctx.retailRev,
+      discountsVal: ctx.discountsVal,
+      tipsVal: ctx.tipsVal,
+      netVal: ctx.netVal,
+      cashVal: ctx.cashVal,
+      visaVal: ctx.visaVal,
+      instapayVal: ctx.instapayVal,
+      vodafoneVal: ctx.vodafoneVal,
+      advancesVal: ctx.advancesVal,
+      expensesVal: ctx.expensesVal,
+      expectedCashVal: ctx.expectedCashVal,
+      actualCashVal: ctx.actualCashVal,
+      notes: shiftForm.notes || "",
+      servicesBreakdown: stats?.servicesBreakdown || [],
+      recipeComparison: stats?.recipeComparison || [],
+      autoPrint: true,
+    });
     const printWin = window.open("", "_blank", "width=850,height=950");
     if (!printWin) {
       window.print();
       return;
     }
-
-    printWin.document.write(`
-      <!DOCTYPE html>
-      <html dir="rtl" lang="ar">
-      <head>
-        <meta charset="utf-8" />
-        <title>تقرير تقفيل وردية رسمي A4 #${s.shiftNumber || 1}</title>
-        <style>
-          @page { size: A4 portrait; margin: 12mm 15mm; }
-          * { box-sizing: border-box; margin: 0; padding: 0; }
-          body {
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
-            color: #000;
-            background: #fff;
-            padding: 10mm;
-            font-size: 13px;
-            line-height: 1.5;
-          }
-          .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2.5px solid #d4af37; padding-bottom: 12px; margin-bottom: 16px; }
-          .title { font-size: 20px; font-weight: 900; color: #111; }
-          .badge { display: inline-block; padding: 4px 12px; background: #fdf6e2; border: 1px solid #d4af37; border-radius: 8px; font-weight: bold; font-size: 13px; }
-          .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-          .card { border: 1px solid #ddd; border-radius: 10px; padding: 12px; background: #fafafa; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 12.5px; }
-          th { background: #1a1a24; color: #fff; padding: 8px; text-align: right; }
-          td { border: 1px solid #ddd; padding: 8px; }
-          .stamps { display: flex; justify-content: space-between; margin-top: 35px; }
-          .stamp-box { width: 30%; border: 1px dashed #666; border-radius: 10px; padding: 12px; text-align: center; min-height: 90px; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <div class="title">مجموعة صالونات وسبا وعيادات الباشا VIP 👑</div>
-            <div style="font-weight: bold; font-size: 14px; color: #555;">تقرير تسليم الوردية وإيراد الخزينة المعتمد (SHIFT AUDIT REPORT)</div>
-            <div style="font-size: 12px; color: #777;">${branchName} • 73 ترعة الجبل أمام مستشفى سان بول</div>
-          </div>
-          <div style="text-align: left;">
-            <div class="badge">وردية #${s.shiftNumber || 1}</div>
-            <div style="font-size: 11px; margin-top: 4px; font-family: monospace;">تاريخ الإقفال: ${new Date().toLocaleDateString("ar-EG")}</div>
-          </div>
-        </div>
-
-        <div class="grid">
-          <div class="card">
-            <div style="font-weight: bold; margin-bottom: 6px; border-bottom: 1px solid #eee; padding-bottom: 4px;">بيانات الوردية والكاشير:</div>
-            <div>الكاشير المسئول: <strong>${cashierDisplay}</strong></div>
-            <div>المشرف / الإدارة المستلمة: <strong>${handedToDisplay}</strong></div>
-            <div>توقيت بدء الوردية: <span style="font-family: monospace;">${openTimeStr}</span></div>
-            <div>توقيت إقفال الوردية: <span style="font-family: monospace;">${closeTimeStr}</span></div>
-          </div>
-          <div class="card">
-            <div style="font-weight: bold; margin-bottom: 6px; border-bottom: 1px solid #eee; padding-bottom: 4px;">ملخص الخزينة والنقدية:</div>
-            <div>إجمالي الدخل الصافي: <strong>${netVal} ج.م</strong></div>
-            <div>نقدية الكاش المتوقعة بالدرج: <strong>${expectedCashVal} ج.م</strong></div>
-            <div>النقدية الفعلية المسلمة: <strong style="color: #008000; font-size: 15px;">${actualCashVal} ج.م</strong></div>
-            <div>ملاحظات التسليم: <em>${shiftForm.notes || "لا توجد ملاحظات"}</em></div>
-          </div>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th>بند الإيراد / المعاملة</th>
-              <th style="text-align: center;">طريقة الدفع</th>
-              <th style="text-align: left;">المبلغ بالجنيه</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>إجمالي خدمات الصالون والحلاقة والسبا</td><td style="text-align: center;">كافة الوسائل</td><td style="text-align: left; font-family: monospace; font-weight: bold;">${servicesRev} ج.م</td></tr>
-            <tr><td>إجمالي مبيعات مستحضرات التجميل والمنتجات</td><td style="text-align: center;">كافة الوسائل</td><td style="text-align: left; font-family: monospace; font-weight: bold;">${retailRev} ج.م</td></tr>
-            <tr><td>إجمالي الخصومات المصرح بها</td><td style="text-align: center;">خصم فواتير</td><td style="text-align: left; font-family: monospace; color: #b00;">-${discountsVal} ج.م</td></tr>
-            <tr><td>إجمالي الإكرامية وخدمة الصالون</td><td style="text-align: center;">إكراميات</td><td style="text-align: left; font-family: monospace;">+${tipsVal} ج.م</td></tr>
-            <tr style="background: #fdf6e2; font-weight: bold;"><td>صافي الإيراد المحقق</td><td style="text-align: center;">الإجمالي العام</td><td style="text-align: left; font-family: monospace; font-size: 14px;">${netVal} ج.م</td></tr>
-            <tr><td>تحصيلات كاش نقدية بالدرج</td><td style="text-align: center;">نقداً (كاش)</td><td style="text-align: left; font-family: monospace;">${cashVal} ج.م</td></tr>
-            <tr><td>تحصيلات بطاقات ائتمان وفيزا</td><td style="text-align: center;">فيزا POS</td><td style="text-align: left; font-family: monospace;">${visaVal} ج.م</td></tr>
-            <tr><td>تحصيلات شبكة انستاباي InstaPay</td><td style="text-align: center;">انستاباي</td><td style="text-align: left; font-family: monospace;">${instapayVal} ج.م</td></tr>
-            <tr><td>تحصيلات فودافون كاش والمحافظ</td><td style="text-align: center;">محافظ إلكترونية</td><td style="text-align: left; font-family: monospace;">${vodafoneVal} ج.م</td></tr>
-            <tr><td>إجمالي سلف الكباتن والمصروفات المخصومة من الدرج</td><td style="text-align: center;">صرف فوري</td><td style="text-align: left; font-family: monospace; color: #b00;">-${advancesVal + expensesVal} ج.م</td></tr>
-          </tbody>
-        </table>
-
-        <div class="stamps">
-          <div class="stamp-box">
-            <div>توقيع الكاشير المسلّم</div>
-            <div style="margin-top: 30px; font-weight: bold;">${cashierDisplay}</div>
-          </div>
-          <div class="stamp-box">
-            <div>توقيع المستلم المعتمد</div>
-            <div style="margin-top: 30px; font-weight: bold;">${shiftForm.handedTo}</div>
-          </div>
-          <div class="stamp-box">
-            <div>خاتم الإدارة والاعتماد</div>
-            <div style="margin-top: 30px; font-weight: bold; color: #b8860b;">خاتم مجموعة الباشا VIP 👑</div>
-          </div>
-        </div>
-
-        <script>
-          window.onafterprint = function() {
-            try {
-              if (window.opener && typeof window.opener.__onReceiptA4Done === "function") {
-                window.opener.__onReceiptA4Done();
-                delete window.opener.__onReceiptA4Done;
-              }
-            } catch (e) {}
-            setTimeout(function() { window.close(); }, 300);
-          };
-          window.onload = function() {
-            window.focus();
-            setTimeout(function() { window.print(); }, 180);
-          };
-        </script>
-      </body>
-      </html>
-    `);
+    printWin.document.write(html);
     printWin.document.close();
   };
 
@@ -2618,6 +2522,16 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
 
             <button
               type="button"
+              onClick={() => setShowBranchWarehouseModal(true)}
+              className="py-1.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-black transition flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              title="استعراض أرصدة مخزن الفرع، جرد أول المدة بالباركود الثابت، واستلام الشحنات"
+            >
+              <Package className="w-3.5 h-3.5 text-emerald-400" />
+              <span>مخزن الفرع والأرصدة 🏪</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowIncomingStockModal(true)}
               className={`py-1.5 px-3 rounded-xl text-xs font-black transition flex items-center gap-1.5 border shadow-sm whitespace-nowrap shrink-0 cursor-pointer ${
                 pendingTransfers.length > 0
@@ -2822,6 +2736,16 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                 </div>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowBranchWarehouseModal(true)}
+              className="py-1.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-black transition flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              title="استعراض أرصدة مخزن الفرع، جرد أول المدة بالباركود الثابت، واستلام الشحنات"
+            >
+              <Package className="w-3.5 h-3.5 text-emerald-400" />
+              <span>مخزن الفرع والأرصدة 🏪</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setShowIncomingStockModal(true)}
@@ -4173,11 +4097,15 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
 
                     const rawCats = [
                       "ALL",
+                      "FAVORITES",
                       ...allowedBranchCategories.filter((cat) => branchServices.some((s) => s.category === cat)),
                     ];
 
                     const filteredServices = branchServices.filter((svc) => {
-                      const matchCat = admitServiceCategory === "ALL" || svc.category === admitServiceCategory;
+                      const matchCat =
+                        admitServiceCategory === "FAVORITES"
+                          ? Boolean(svc.isFavorite)
+                          : admitServiceCategory === "ALL" || svc.category === admitServiceCategory;
                       const matchSearch =
                         !admitServiceSearch.trim() ||
                         svc.nameAr?.toLowerCase().includes(admitServiceSearch.trim().toLowerCase());
@@ -4239,7 +4167,10 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                         {/* Arabic Categories Wrap */}
                         <div className="flex flex-wrap items-center gap-1.5 max-h-24 overflow-y-auto pr-1">
                           {rawCats.map((cat) => {
-                            const label = ARABIC_CATS[cat] || cat;
+                            const label =
+                              cat === "FAVORITES"
+                                ? `⭐ المفضلة (${branchServices.filter((s) => s.isFavorite).length})`
+                                : ARABIC_CATS[cat] || cat;
                             const isSelected = admitServiceCategory === cat;
                             return (
                               <button
@@ -4296,19 +4227,45 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                                       : `bg-gradient-to-br ${style.bg} ${style.border} hover:border-amber-400/60`
                                   }`}
                                 >
-                                  {/* Top Row: Category Icon Badge & Selection Checkmark */}
+                                  {/* Top Row: Category Icon Badge, Favorite Star & Selection Checkmark */}
                                   <div className="flex items-center justify-between w-full shrink-0">
                                     <span className={`text-[11px] px-2 py-0.5 rounded-full border font-bold ${style.badgeBg}`}>
                                       {style.icon}
                                     </span>
-                                    <div
-                                      className={`w-5 h-5 rounded-lg border-2 flex items-center justify-center text-xs font-black transition ${
-                                        isSelected
-                                          ? "bg-amber-400 border-amber-300 text-slate-950 shadow-md"
-                                          : "border-white/20 bg-black/60 text-transparent"
-                                      }`}
-                                    >
-                                      ✓
+                                    <div className="flex items-center gap-1">
+                                      <span
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={async (e) => {
+                                          e.stopPropagation();
+                                          const nextFav = !svc.isFavorite;
+                                          setServicesCatalog((prev) =>
+                                            prev.map((x) => (x.id === svc.id ? { ...x, isFavorite: nextFav } : x))
+                                          );
+                                          try {
+                                            await fetch("/api/services", {
+                                              method: "PATCH",
+                                              headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({ id: svc.id, isFavorite: nextFav }),
+                                            });
+                                          } catch {}
+                                        }}
+                                        className={`p-1 rounded-md ${
+                                          svc.isFavorite ? "text-amber-400" : "text-slate-600 hover:text-amber-300"
+                                        }`}
+                                        title={svc.isFavorite ? "إزالة من المفضلة" : "تثبيت في المفضلة"}
+                                      >
+                                        <Star className="w-3.5 h-3.5" fill={svc.isFavorite ? "currentColor" : "none"} />
+                                      </span>
+                                      <div
+                                        className={`w-5 h-5 rounded-lg border-2 flex items-center justify-center text-xs font-black transition ${
+                                          isSelected
+                                            ? "bg-amber-400 border-amber-300 text-slate-950 shadow-md"
+                                            : "border-white/20 bg-black/60 text-transparent"
+                                        }`}
+                                      >
+                                        ✓
+                                      </div>
                                     </div>
                                   </div>
 
@@ -5177,23 +5134,31 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
 
                 {/* Z-Report & Audit Print Shortcuts */}
                 <div className="pt-2 border-t border-white/10 space-y-2">
-                  <div className="text-[11px] font-bold text-slate-400">خيارات طباعة تقارير الوردية واليومية (Z-Report):</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="text-[11px] font-bold text-slate-400">خيارات المعاينة والطباعة والأرشفة للوردية:</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => executePrintShiftZReport(openShift, shiftStats)}
-                      className="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <Printer className="w-4 h-4" />
-                      <span>طباعة Z-Report رول (80mm Xprinter)</span>
+                      <Printer className="w-4 h-4 shrink-0" />
+                      <span>Z-Report رول</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowShiftReportPreviewModal(true)}
+                      className="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Eye className="w-4 h-4 shrink-0" />
+                      <span>معاينة والأرشيف</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => executePrintShiftA4Report(openShift, shiftStats)}
-                      className="py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+                      className="py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <FileText className="w-4 h-4" />
-                      <span>طباعة تقرير تفصيلي رسمي (A4)</span>
+                      <FileText className="w-4 h-4 shrink-0" />
+                      <span>طباعة تفصيلي A4</span>
                     </button>
                   </div>
                 </div>
@@ -5820,6 +5785,43 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
           </div>
         </div>
       )}
+
+      {/* 13. BRANCH WAREHOUSE & OPENING STOCK MODAL */}
+      <BranchWarehouseModal
+        isOpen={showBranchWarehouseModal}
+        onClose={() => setShowBranchWarehouseModal(false)}
+        branchId={activeBranchId !== "ALL" ? activeBranchId : (branches[0]?.id || "")}
+        branchName={
+          branches.find((b) => b.id === activeBranchId)?.name ||
+          currentUser?.branch?.name ||
+          branches[0]?.name ||
+          "الفرع الحالي"
+        }
+        cashierName={currentUser?.name || "كاشير الفرع"}
+        pendingTransfers={pendingTransfers}
+        isWomenTheme={isWomenTheme}
+        onRefreshPos={fetchPosData}
+        onToast={(type, msg) => showToast(type, msg)}
+      />
+
+      {/* 14. SHIFT DETAILED REPORT PREVIEW & ARCHIVE MODAL */}
+      <ShiftDetailedReportModal
+        isOpen={showShiftReportPreviewModal}
+        onClose={() => setShowShiftReportPreviewModal(false)}
+        openShift={openShift}
+        liveStats={shiftStats}
+        archivedShifts={archivedShifts}
+        branchName={
+          openShift?.branch?.name ||
+          branches.find((b) => b.id === activeBranchId)?.name ||
+          currentUser?.branch?.name ||
+          "الفرع الحالي"
+        }
+        cashierName={openShift?.cashierName || openShift?.openedBy || currentUser?.name || "كاشير الباشا"}
+        handedTo={shiftForm.handedTo}
+        notes={shiftForm.notes}
+        actualCash={Number(shiftForm.actualCash || 0)}
+      />
     </div>
   );
 }

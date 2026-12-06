@@ -15,7 +15,7 @@ export async function GET(req: Request) {
 
     const services = await prisma.service.findMany({
       where,
-      orderBy: [{ sortOrder: "asc" }, { price: "asc" }],
+      orderBy: [{ isFavorite: "desc" }, { sortOrder: "asc" }, { price: "asc" }],
     });
 
     return NextResponse.json({ success: true, services });
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { nameAr, nameEn, category, price, durationMinutes, description, image, sortOrder } = body;
+    const { nameAr, nameEn, category, price, durationMinutes, description, image, sortOrder, isFavorite, materialRecipe } = body;
 
     if (!nameAr || price === undefined) {
       return NextResponse.json(
@@ -45,6 +45,10 @@ export async function POST(req: Request) {
         durationMinutes: Number(durationMinutes || 30),
         description: description?.trim() || null,
         image: image?.trim() || null,
+        isFavorite: Boolean(isFavorite),
+        materialRecipe: materialRecipe !== undefined
+          ? (typeof materialRecipe === "string" ? materialRecipe : JSON.stringify(materialRecipe))
+          : null,
         sortOrder: Number(sortOrder || 0),
         isActive: true,
       },
@@ -59,7 +63,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const body = await req.json();
-    const { id, nameAr, nameEn, category, price, durationMinutes, description, image, sortOrder, isActive } = body;
+    const { id, nameAr, nameEn, category, price, durationMinutes, description, image, sortOrder, isActive, isFavorite, materialRecipe } = body;
 
     if (!id) {
       return NextResponse.json({ success: false, error: "معرف الخدمة مطلوب" }, { status: 400 });
@@ -77,6 +81,15 @@ export async function PATCH(req: Request) {
         ...(image !== undefined && { image: image?.trim() || null }),
         ...(sortOrder !== undefined && { sortOrder: Number(sortOrder) }),
         ...(isActive !== undefined && { isActive: Boolean(isActive) }),
+        ...(isFavorite !== undefined && { isFavorite: Boolean(isFavorite) }),
+        ...(materialRecipe !== undefined && {
+          materialRecipe:
+            materialRecipe === null
+              ? null
+              : typeof materialRecipe === "string"
+                ? materialRecipe
+                : JSON.stringify(materialRecipe),
+        }),
       },
     });
 

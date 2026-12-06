@@ -678,16 +678,86 @@ export async function PATCH(req: Request) {
       });
 
       // ----------------------------------------------------
-      // AUTOMATIC RAW MATERIAL CONSUMPTION (خصم استهلاك الخامات الذكي)
+      // AUTOMATIC RAW MATERIAL CONSUMPTION (خصم استهلاك الخامات حسب الريسبي أو قاعدة الذقن)
       // ----------------------------------------------------
       try {
         const ticketServices: any[] = typeof updated.services === "string" ? JSON.parse(updated.services) : updated.services || [];
-        const hasBeardShave = ticketServices.some(
+        const today = new Date().toISOString().split("T")[0];
+
+        const serviceIds = ticketServices.map((s) => s.id).filter(Boolean);
+        const dbServices = serviceIds.length > 0
+          ? await prisma.service.findMany({ where: { id: { in: serviceIds } } })
+          : [];
+        const dbById = new Map(dbServices.map((ds) => [ds.id, ds]));
+
+        let anyRecipeExecuted = false;
+        for (const item of ticketServices) {
+          const dbSrv = item.id ? dbById.get(item.id) : null;
+          let recipeList: any[] = [];
+          if (dbSrv?.materialRecipe) {
+            try {
+              const parsed = JSON.parse(dbSrv.materialRecipe);
+              if (Array.isArray(parsed)) recipeList = parsed;
+            } catch {}
+          }
+          if (recipeList.length === 0) continue;
+          anyRecipeExecuted = true;
+
+          for (const ing of recipeList) {
+            const qty = Math.max(0.01, Number(ing.qty || 1));
+            const matchConds: any[] = [];
+            if (ing.barcode) matchConds.push({ barcode: ing.barcode });
+            if (ing.productId) matchConds.push({ id: ing.productId });
+            if (ing.nameAr) matchConds.push({ nameAr: ing.nameAr });
+            if (matchConds.length === 0) continue;
+
+            const branchMat = await prisma.product.findFirst({
+              where: {
+                branchId: ticket.branchId,
+                isActive: true,
+                OR: matchConds,
+              },
+            });
+
+            const fallbackCentral = !branchMat
+              ? await prisma.product.findFirst({
+                  where: { isActive: true, OR: matchConds },
+                })
+              : null;
+
+            const targetProd = branchMat || fallbackCentral;
+            if (targetProd) {
+              if (branchMat && branchMat.stockQty > 0) {
+                const dec = Math.min(branchMat.stockQty, Math.ceil(qty));
+                await prisma.product.update({
+                  where: { id: branchMat.id },
+                  data: { stockQty: { decrement: dec } },
+                });
+              }
+              await prisma.materialConsumptionLog.create({
+                data: {
+                  productId: targetProd.id,
+                  branchId: ticket.branchId,
+                  ticketId: ticket.id,
+                  specialistId: ticket.specialistId,
+                  serviceName: item.nameAr || dbSrv?.nameAr || "خدمة",
+                  quantityConsumed: qty,
+                  unit: ing.unit || targetProd.unit || "قطعة",
+                  reason: "AUTO_SERVICE_RULE",
+                  date: today,
+                  notes: `خصم ريسبي آلي (${item.nameAr || dbSrv?.nameAr}): ${qty} ${ing.unit || targetProd.unit} لتذكرة #${ticket.ticketNumber}`,
+                },
+              });
+            }
+          }
+        }
+
+        // Legacy fallback when no recipe was configured for beard shave
+        const hasBeardShave = !anyRecipeExecuted && ticketServices.some(
           (s) => (s.nameAr && (s.nameAr.includes("دقن") || s.nameAr.includes("ذقن") || s.nameAr.includes("موس"))) || s.category === "BEARD"
         );
 
         if (hasBeardShave) {
-          // Decrement razor blade consumable ONLY if a branch consumable blade exists in inventory
           const bladeProduct = await prisma.product.findFirst({
             where: {
               usageType: "CONSUMABLE",
@@ -707,7 +777,6 @@ export async function PATCH(req: Request) {
               data: { stockQty: { decrement: 1 } },
             });
 
-            const today = new Date().toISOString().split("T")[0];
             await prisma.materialConsumptionLog.create({
               data: {
                 productId: bladeProduct.id,
