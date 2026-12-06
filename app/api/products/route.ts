@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+const BIG_FOUR_ROLES = new Set(["owner", "general_manager", "operations_manager"]);
+
+function isBigFourRoleValue(role?: string | null): boolean {
+  return BIG_FOUR_ROLES.has(String(role || "").toLowerCase().trim());
+}
+
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
@@ -19,7 +25,7 @@ export async function GET(req: Request) {
       where.category = category;
     }
     if (!searchParams.get("includeConsumables")) {
-      where.usageType = "RETAIL";
+      where.usageType = { in: ["RETAIL", "GENERAL"] };
     }
 
     const products = await prisma.product.findMany({
@@ -75,7 +81,29 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const body = await req.json();
-    const { id, nameAr, category, price, costPrice, stockQty, minStockAlert, image, barcode, branchId, isActive } = body;
+    const {
+      id,
+      nameAr,
+      category,
+      usageType,
+      unit,
+      price,
+      costPrice,
+      stockQty,
+      minStockAlert,
+      image,
+      barcode,
+      branchId,
+      isActive,
+      callerRole,
+    } = body;
+
+    if (!isBigFourRoleValue(callerRole)) {
+      return NextResponse.json(
+        { success: false, error: "غير مصرح: تعديل بيانات وأسعار المخزون متاح فقط للأربعة الكبار 🔒" },
+        { status: 403 }
+      );
+    }
 
     if (!id) {
       return NextResponse.json({ success: false, error: "معرف المنتج مطلوب" }, { status: 400 });
@@ -86,6 +114,8 @@ export async function PATCH(req: Request) {
       data: {
         ...(nameAr && { nameAr: nameAr.trim() }),
         ...(category && { category }),
+        ...(usageType && { usageType }),
+        ...(unit && { unit }),
         ...(price !== undefined && { price: Number(price) }),
         ...(costPrice !== undefined && { costPrice: Number(costPrice) }),
         ...(stockQty !== undefined && { stockQty: Number(stockQty) }),
@@ -110,6 +140,14 @@ export async function DELETE(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
+    const callerRole = searchParams.get("callerRole");
+
+    if (!isBigFourRoleValue(callerRole)) {
+      return NextResponse.json(
+        { success: false, error: "غير مصرح: حذف الأصناف من المخزن متاح فقط للأربعة الكبار 🔒" },
+        { status: 403 }
+      );
+    }
 
     if (!id) {
       return NextResponse.json({ success: false, error: "معرف المنتج مطلوب" }, { status: 400 });

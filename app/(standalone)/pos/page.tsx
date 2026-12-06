@@ -5,6 +5,13 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { clearStaffSession, readStaffSession } from "@/lib/staff-session";
 import {
+  buildHammamDeptSlipHtml,
+  extractHammamDeptOrder,
+  getOrderedHammamDepartments,
+  HammamDeptKey,
+  HammamDeptOrder,
+} from "@/lib/hammam-slips";
+import {
   Scissors,
   Printer,
   CheckCircle2,
@@ -301,6 +308,7 @@ export default function CashierPosPage() {
   const [archivedShifts, setArchivedShifts] = useState<any[]>([]);
   const [showBranchWarehouseModal, setShowBranchWarehouseModal] = useState<boolean>(false);
   const [showShiftReportPreviewModal, setShowShiftReportPreviewModal] = useState<boolean>(false);
+  const [hammamPrintOrderMap, setHammamPrintOrderMap] = useState<Record<string, HammamDeptOrder>>({});
 
   // Quick Advance Modal State
   const [showAdvanceModal, setShowAdvanceModal] = useState<boolean>(false);
@@ -1347,7 +1355,14 @@ export default function CashierPosPage() {
   };
 
   // 1. Direct Thermal Print (80mm / 76mm printable roll for Xprinter & POS)
-  const executePrintThermal = (ticket: any, autoCloseReceiptModal = true) => {
+  const executePrintThermal = (
+    ticket: any,
+    autoCloseReceiptModal = true,
+    options?: {
+      deptOrderOverride?: HammamDeptOrder;
+      onlyDept?: HammamDeptKey;
+    }
+  ) => {
     if (!ticket) return;
 
     let services: any[] = [];
@@ -1376,6 +1391,17 @@ export default function CashierPosPage() {
       contactPhones,
       footerNote,
     } = getReceiptMeta(ticket);
+
+    const isHammamReceiptFlow = Boolean(
+      isWomenTheme || (ticket.branch?.name || cleanBranchName || "").includes("حمام")
+    );
+    const activeDeptOrder: HammamDeptOrder =
+      options?.deptOrderOverride ||
+      hammamPrintOrderMap[ticket.id] ||
+      extractHammamDeptOrder(ticket.notes, services, servicesCatalog);
+    const orderedHammamGroups = isHammamReceiptFlow
+      ? getOrderedHammamDepartments(ticket, services, servicesCatalog, activeDeptOrder)
+      : [];
 
     const hasSpecialist = Boolean(ticket.specialist?.name || ticket.specialistName);
     const displaySpecialistName = ticket.specialist?.name || ticket.specialistName || "";
@@ -1409,6 +1435,26 @@ export default function CashierPosPage() {
         : "فودافون كاش 📱";
 
     const rawTotal = (ticket.servicesTotal || 0) + (ticket.retailTotal || 0);
+
+    const deptSlipsToRender = options?.onlyDept
+      ? orderedHammamGroups.filter((g) => g.dept === options.onlyDept)
+      : orderedHammamGroups;
+
+    const workOrderPagesHtml = deptSlipsToRender
+      .map((group, idx) => {
+        const prefixBreak = !options?.onlyDept || idx > 0 ? '<div class="page-break"></div>' : "";
+        return (
+          prefixBreak +
+          buildHammamDeptSlipHtml({
+            ticket,
+            group,
+            branchName: cleanBranchName || brandName,
+          })
+        );
+      })
+      .join("");
+
+    const includeFinancialSlip = !options?.onlyDept || deptSlipsToRender.length === 0;
 
     const receiptHtml = `
       <!DOCTYPE html>
@@ -1498,9 +1544,16 @@ export default function CashierPosPage() {
             margin-top: 8px;
             color: #444;
           }
+          .page-break {
+            page-break-after: always;
+            break-after: page;
+            height: 1px;
+            margin: 6px 0;
+          }
         </style>
       </head>
       <body>
+        ${includeFinancialSlip ? `
         <div class="text-center" style="margin-bottom: 4px;">
           <img
             src="${thermalLogoFullUrl}"
@@ -1631,15 +1684,22 @@ export default function CashierPosPage() {
         </div>
 
         <div class="cut-line">- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>
+        ` : ""}
+        ${workOrderPagesHtml}
       </body>
       </html>
     `;
 
     // Print via hidden in-page iframe and automatically close the receipt preview modal after printing completes
     printHtmlViaHiddenFrame(receiptHtml, () => {
-      if (autoCloseReceiptModal) {
+      if (autoCloseReceiptModal && !options?.onlyDept) {
         setShowReceiptModal(false);
-        showToast("success", "✅ تمت الطباعة وإغلاق نافذة المعاينة تلقائياً (يمكنك إعادة فتح الإيصال من الزر بالأعلى)");
+        showToast(
+          "success",
+          deptSlipsToRender.length > 0
+            ? `✅ تمت طباعة إيصال الكاشير + (${deptSlipsToRender.length}) بون تشغيل للأقسام بدون أسعار`
+            : "✅ تمت الطباعة وإغلاق نافذة المعاينة تلقائياً (يمكنك إعادة فتح الإيصال من الزر بالأعلى)"
+        );
       }
     });
   };
@@ -4826,6 +4886,73 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
 
                 {/* Dispatch & Print Buttons */}
                 <div className="pt-2 border-t border-white/10 space-y-2 shrink-0">
+                  {(() => {
+                    const isHammamModalFlow = Boolean(
+                      isWomenTheme || (lastPrintedTicket.branch?.name || meta.cleanBranchName || "").includes("حمام")
+                    );
+                    if (!isHammamModalFlow) return null;
+                    let tServices: any[] = [];
+                    try {
+                      tServices =
+                        typeof lastPrintedTicket.services === "string"
+                          ? JSON.parse(lastPrintedTicket.services)
+                          : lastPrintedTicket.services || [];
+                    } catch {}
+                    const curOrder =
+                      hammamPrintOrderMap[lastPrintedTicket.id] ||
+                      extractHammamDeptOrder(lastPrintedTicket.notes, tServices, servicesCatalog);
+                    const groups = getOrderedHammamDepartments(
+                      lastPrintedTicket,
+                      tServices,
+                      servicesCatalog,
+                      curOrder
+                    );
+                    if (groups.length === 0) return null;
+                    return (
+                      <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-black text-rose-200">
+                            🧖‍♀️ بونات تشغيل الأقسام بدون أسعار ({groups.length}):{" "}
+                            {groups.map((g, i) => `${i + 1}. ${g.titleAr}`).join(" ➔ ")}
+                          </span>
+                          {groups.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const flipped: HammamDeptOrder =
+                                  curOrder === "HAMMAM_FIRST" ? "BEAUTY_FIRST" : "HAMMAM_FIRST";
+                                setHammamPrintOrderMap((prev) => ({
+                                  ...prev,
+                                  [lastPrintedTicket.id]: flipped,
+                                }));
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-black cursor-pointer"
+                            >
+                              تبديل المسار (1 ↔ 2)
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {groups.map((grp) => (
+                            <button
+                              key={`slip-${grp.dept}`}
+                              type="button"
+                              onClick={() =>
+                                executePrintThermal(lastPrintedTicket, false, {
+                                  deptOrderOverride: curOrder,
+                                  onlyDept: grp.dept,
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer border border-white/15"
+                            >
+                              🖨️ بون {grp.titleAr} فقط (المرحلة {grp.stepNumber})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -4834,7 +4961,11 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                         className="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition flex items-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer"
                       >
                         <Printer className="w-4 h-4" />
-                        <span>طباعة إيصال كاشير (80mm Xprinter)</span>
+                        <span>
+                          {isWomenTheme
+                            ? "طباعة إيصال الكاشير + بونات الأقسام (80mm)"
+                            : "طباعة إيصال كاشير (80mm Xprinter)"}
+                        </span>
                       </button>
 
                       <button
@@ -5798,6 +5929,8 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
           "الفرع الحالي"
         }
         cashierName={currentUser?.name || "كاشير الفرع"}
+        userRole={currentUser?.role}
+        actorUserId={currentUser?.id}
         pendingTransfers={pendingTransfers}
         isWomenTheme={isWomenTheme}
         onRefreshPos={fetchPosData}

@@ -25,8 +25,10 @@ import {
   Check,
   RefreshCw,
   ExternalLink,
+  Lock,
 } from "lucide-react";
 import { generateCode128Svg } from "@/lib/barcode-svg";
+import { isBigFourRole } from "@/lib/staff-session";
 
 interface Branch {
   id: string;
@@ -46,7 +48,7 @@ interface Product {
   image: string | null;
   barcode: string | null;
   barcodeType: "AUTO" | "EXISTING";
-  usageType: "RETAIL" | "CONSUMABLE";
+  usageType: "RETAIL" | "CONSUMABLE" | "GENERAL";
   unit: string;
   currentOpenedUnits: number;
   estimatedUsesPerUnit: number;
@@ -70,6 +72,7 @@ export default function CentralWarehouseTab({
   isWomenTheme = false,
   onRefreshData,
 }: CentralWarehouseTabProps) {
+  const canManageCatalog = isBigFourRole(userRole);
   // Navigation sub-tabs
   const [subTab, setSubTab] = useState<
     "inventory" | "labels" | "purchases" | "transfers" | "consumption"
@@ -86,7 +89,7 @@ export default function CentralWarehouseTab({
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
-  const [usageFilter, setUsageFilter] = useState<"ALL" | "RETAIL" | "CONSUMABLE">("ALL");
+  const [usageFilter, setUsageFilter] = useState<"ALL" | "RETAIL" | "CONSUMABLE" | "GENERAL">("ALL");
   const [branchFilter, setBranchFilter] = useState<string>("ALL");
 
   // Barcode Scanners & Live Name Search State
@@ -128,7 +131,7 @@ export default function CentralWarehouseTab({
   const [productForm, setProductForm] = useState({
     nameAr: "",
     category: "STYLING",
-    usageType: "RETAIL" as "RETAIL" | "CONSUMABLE",
+    usageType: "RETAIL" as "RETAIL" | "CONSUMABLE" | "GENERAL",
     unit: "قطعة",
     barcodeType: "AUTO" as "AUTO" | "EXISTING",
     barcode: "",
@@ -459,6 +462,7 @@ export default function CentralWarehouseTab({
   const totalStockItems = masterProducts.length;
   const retailItemsCount = masterProducts.filter((p) => p.usageType === "RETAIL").length;
   const consumableItemsCount = masterProducts.filter((p) => p.usageType === "CONSUMABLE").length;
+  const generalItemsCount = masterProducts.filter((p) => p.usageType === "GENERAL").length;
   const criticalItemsCount = masterProducts.filter(
     (p) => (p.centralStockQty || 0) <= (p.minStockAlert || 5)
   ).length;
@@ -539,6 +543,7 @@ export default function CentralWarehouseTab({
         body: JSON.stringify({
           action: "save_product",
           id: editingProduct?.id,
+          callerRole: userRole,
           ...productForm,
         }),
       });
@@ -592,9 +597,10 @@ export default function CentralWarehouseTab({
     if (!deletingProduct) return;
     try {
       setIsDeletingProduct(true);
-      const res = await fetch(`/api/warehouse?id=${encodeURIComponent(deletingProduct.id)}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/warehouse?id=${encodeURIComponent(deletingProduct.id)}&callerRole=${encodeURIComponent(userRole)}`,
+        { method: "DELETE" }
+      );
       const data = await res.json();
       if (data.success) {
         showToast("success", data.message || `🗑️ تم حذف (${deletingProduct.nameAr}) بنجاح`);
@@ -730,9 +736,11 @@ export default function CentralWarehouseTab({
       fontSize: 12,
     });
 
-    const isConsumable = selectedProductForLabel.usageType === "CONSUMABLE";
-    const subText = isConsumable
+    const isConsumableOnly = selectedProductForLabel.usageType === "CONSUMABLE";
+    const subText = isConsumableOnly
       ? `خامة تشغيل — ${selectedProductForLabel.unit || "قطعة"}`
+      : selectedProductForLabel.usageType === "GENERAL"
+      ? `عام • ${selectedProductForLabel.price} ج.م`
       : `${selectedProductForLabel.price} ج.م`;
 
     let labelsHtml = "";
@@ -1114,6 +1122,16 @@ export default function CentralWarehouseTab({
                 <span>💈 خامات تشغيل واستهلاك</span>
                 <span className="font-mono text-[10px]">({consumableItemsCount})</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setUsageFilter("GENERAL")}
+                className={`py-1.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
+                  usageFilter === "GENERAL" ? "bg-purple-500 text-white font-black shadow-md" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <span>🔄 عام (بيع + خامة)</span>
+                <span className="font-mono text-[10px]">({generalItemsCount})</span>
+              </button>
             </div>
 
             <div className="flex items-center gap-2">
@@ -1216,10 +1234,17 @@ export default function CentralWarehouseTab({
                             className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
                               p.usageType === "CONSUMABLE"
                                 ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/30"
+                                : p.usageType === "GENERAL"
+                                ? "bg-purple-500/20 text-purple-300 border-purple-500/30"
                                 : "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
                             }`}
                           >
-                            {p.usageType === "CONSUMABLE" ? "خامة تشغيل" : "بيع زبائن"} ({p.unit || "قطعة"})
+                            {p.usageType === "CONSUMABLE"
+                              ? "خامة تشغيل"
+                              : p.usageType === "GENERAL"
+                              ? "عام (بيع+خامة)"
+                              : "بيع زبائن"}{" "}
+                            ({p.unit || "قطعة"})
                           </span>
                         </td>
 
@@ -1255,7 +1280,7 @@ export default function CentralWarehouseTab({
                         </td>
 
                         <td className="p-3.5">
-                          {p.usageType === "CONSUMABLE" ? (
+                          {p.usageType === "CONSUMABLE" || p.usageType === "GENERAL" ? (
                             <span className="font-mono text-cyan-300 font-bold bg-cyan-950/40 px-2 py-0.5 rounded-lg border border-cyan-500/30">
                               {p.currentOpenedUnits || 0} عبوة مفتوحة
                             </span>
@@ -1265,7 +1290,7 @@ export default function CentralWarehouseTab({
                         </td>
 
                         <td className="p-3.5">
-                          {p.usageType === "RETAIL" ? (
+                          {p.usageType === "RETAIL" || p.usageType === "GENERAL" ? (
                             <div>
                               <span className="font-mono font-black text-amber-400 block">{p.price} ج.م</span>
                               <span className="text-[10px] text-slate-500 font-mono">تكلفة: {p.costPrice || 0} ج.م</span>
@@ -1289,25 +1314,36 @@ export default function CentralWarehouseTab({
                               <Printer className="w-3.5 h-3.5" />
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditProduct(p)}
-                              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition cursor-pointer"
-                              title="تعديل بيانات الصنف"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
+                            {canManageCatalog ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditProduct(p)}
+                                  className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition cursor-pointer"
+                                  title="تعديل بيانات الصنف وتسعير التكلفة (الأربعة الكبار)"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </button>
 
-                            <button
-                              type="button"
-                              onClick={() => setDeletingProduct(p)}
-                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition cursor-pointer"
-                              title="حذف الصنف نهائياً"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletingProduct(p)}
+                                  className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition cursor-pointer"
+                                  title="حذف الصنف نهائياً"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            ) : (
+                              <span
+                                className="p-1.5 rounded-lg bg-white/5 text-slate-500 border border-white/10"
+                                title="تعديل الأصناف وأسعار التكلفة مسموح فقط للأربعة الكبار 🔒"
+                              >
+                                <Lock className="w-3.5 h-3.5" />
+                              </span>
+                            )}
 
-                            {p.usageType === "CONSUMABLE" && (
+                            {(p.usageType === "CONSUMABLE" || p.usageType === "GENERAL") && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1713,33 +1749,44 @@ export default function CentralWarehouseTab({
             </div>
 
             <form onSubmit={handleSaveProduct} className="space-y-3.5 text-xs">
-              {/* Usage Type: Retail vs Consumable */}
+              {/* Usage Type: Retail vs Consumable vs General */}
               <div>
                 <label className="text-slate-300 font-bold block mb-1">نوع استخدام الصنف:</label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setProductForm({ ...productForm, usageType: "RETAIL" })}
-                    className={`py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer border ${
+                    className={`py-2 px-2 rounded-xl font-bold transition flex items-center justify-center gap-1 cursor-pointer border text-[11px] ${
                       productForm.usageType === "RETAIL"
                         ? "bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md"
                         : "bg-black/50 text-slate-400 border-white/10 hover:border-white/20"
                     }`}
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>🛍️ بضاعة بيع للعملاء</span>
+                    <span>🛍️ بيع للعملاء</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setProductForm({ ...productForm, usageType: "CONSUMABLE" })}
-                    className={`py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 cursor-pointer border ${
+                    className={`py-2 px-2 rounded-xl font-bold transition flex items-center justify-center gap-1 cursor-pointer border text-[11px] ${
                       productForm.usageType === "CONSUMABLE"
                         ? "bg-cyan-500 text-slate-950 border-cyan-400 font-black shadow-md"
                         : "bg-black/50 text-slate-400 border-white/10 hover:border-white/20"
                     }`}
                   >
                     <Scissors className="w-3.5 h-3.5" />
-                    <span>💈 خامات تشغيل واستهلاك</span>
+                    <span>💈 خامة تشغيل</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProductForm({ ...productForm, usageType: "GENERAL" })}
+                    className={`py-2 px-2 rounded-xl font-bold transition flex items-center justify-center gap-1 cursor-pointer border text-[11px] ${
+                      productForm.usageType === "GENERAL"
+                        ? "bg-purple-500 text-white border-purple-400 font-black shadow-md"
+                        : "bg-black/50 text-slate-400 border-white/10 hover:border-white/20"
+                    }`}
+                  >
+                    <span>🔄 عام (بيع+خامة)</span>
                   </button>
                 </div>
               </div>
@@ -1863,7 +1910,7 @@ export default function CentralWarehouseTab({
 
               {/* Prices & Quantities */}
               <div className="grid grid-cols-2 gap-3">
-                {productForm.usageType === "RETAIL" && (
+                {(productForm.usageType === "RETAIL" || productForm.usageType === "GENERAL") && (
                   <div>
                     <label className="text-slate-300 font-bold block mb-1">سعر البيع للزبون (ج.م):</label>
                     <input
@@ -2403,7 +2450,7 @@ export default function CentralWarehouseTab({
                 >
                   <option value="">اختر الخامة...</option>
                   {products
-                    .filter((p) => p.usageType === "CONSUMABLE")
+                    .filter((p) => p.usageType === "CONSUMABLE" || p.usageType === "GENERAL")
                     .map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.nameAr} [رصيد مغلق: {p.stockQty} {p.unit}]

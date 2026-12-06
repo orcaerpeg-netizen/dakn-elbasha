@@ -2,6 +2,10 @@
 
 import React, { useMemo, useState } from "react";
 import { Calendar, CheckCircle2, CreditCard, Sparkles, X } from "lucide-react";
+import {
+  classifyHammamService,
+  HammamDeptOrder,
+} from "@/lib/hammam-slips";
 
 interface HammamPrepayModalProps {
   isOpen: boolean;
@@ -42,6 +46,7 @@ export default function HammamPrepayModal({
   const [customerPhone, setCustomerPhone] = useState("");
   const [specialistId, setSpecialistId] = useState("");
   const [selectedServices, setSelectedServices] = useState<any[]>([]);
+  const [deptOrder, setDeptOrder] = useState<"AUTO" | HammamDeptOrder>("AUTO");
   const [submitting, setSubmitting] = useState(false);
 
   const unpaidBookings = useMemo(() => {
@@ -61,8 +66,24 @@ export default function HammamPrepayModal({
     setSelectedServices((prev) =>
       prev.some((x) => x.id === srv.id)
         ? prev.filter((x) => x.id !== srv.id)
-        : [...prev, { id: srv.id, nameAr: srv.nameAr, price: Number(srv.price || 0) }]
+        : [
+            ...prev,
+            {
+              id: srv.id,
+              nameAr: srv.nameAr,
+              price: Number(srv.price || 0),
+              category: srv.category || null,
+            },
+          ]
     );
+  };
+
+  const resolveOrderTag = (items: any[]): HammamDeptOrder => {
+    if (deptOrder !== "AUTO") return deptOrder;
+    if (items.length > 0 && classifyHammamService(items[0], services) === "BEAUTY") {
+      return "BEAUTY_FIRST";
+    }
+    return "HAMMAM_FIRST";
   };
 
   const createPrepaidCheck = async (params: {
@@ -75,6 +96,7 @@ export default function HammamPrepayModal({
   }) => {
     try {
       setSubmitting(true);
+      const orderTag = resolveOrderTag(params.items);
       const res = await fetch("/api/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -87,6 +109,7 @@ export default function HammamPrepayModal({
           bookingId: params.bookingId || null,
           initialServices: params.items,
           isPrepaid: true,
+          notes: `[DEPT_ORDER:${orderTag}]`,
         }),
       });
       const data = await res.json();
@@ -96,6 +119,7 @@ export default function HammamPrepayModal({
         setCustomerPhone("");
         setSpecialistId("");
         setSelectedServices([]);
+        setDeptOrder("AUTO");
         onClose();
       } else {
         onError(data.error || "تعذر تجهيز شيك الدفع المسبق");
@@ -156,6 +180,32 @@ export default function HammamPrepayModal({
           >
             🧖‍♀️ عميلة جديدة بالفرع
           </button>
+        </div>
+
+        <div className="p-2.5 rounded-2xl bg-black/50 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+          <span className="font-black text-rose-200">
+            🧾 ترتيب طباعة بونات التشغيل (بدون أسعار):
+          </span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {[
+              { id: "AUTO", label: "تلقائي حسب أول خدمة" },
+              { id: "HAMMAM_FIRST", label: "1️⃣ الحمام أولاً ➔ 2️⃣ التجميل" },
+              { id: "BEAUTY_FIRST", label: "1️⃣ التجميل أولاً ➔ 2️⃣ الحمام" },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setDeptOrder(opt.id as any)}
+                className={`px-2.5 py-1 rounded-lg font-black transition cursor-pointer ${
+                  deptOrder === opt.id
+                    ? "bg-rose-500 text-white shadow"
+                    : "bg-white/5 text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="overflow-y-auto pr-1 flex-1 space-y-3 text-xs">

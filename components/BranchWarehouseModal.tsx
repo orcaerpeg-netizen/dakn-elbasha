@@ -14,7 +14,11 @@ import {
   ShoppingBag,
   AlertTriangle,
   Truck,
+  Edit,
+  Lock,
+  Save,
 } from "lucide-react";
+import { isBigFourRole } from "@/lib/staff-session";
 
 interface BranchWarehouseModalProps {
   isOpen: boolean;
@@ -22,6 +26,8 @@ interface BranchWarehouseModalProps {
   branchId: string;
   branchName: string;
   cashierName: string;
+  userRole?: string;
+  actorUserId?: string;
   pendingTransfers: any[];
   isWomenTheme?: boolean;
   onRefreshPos: () => Promise<void>;
@@ -34,11 +40,14 @@ export default function BranchWarehouseModal({
   branchId,
   branchName,
   cashierName,
+  userRole,
+  actorUserId,
   pendingTransfers,
   isWomenTheme = false,
   onRefreshPos,
   onToast,
 }: BranchWarehouseModalProps) {
+  const canEditBranchInventory = isBigFourRole(userRole);
   const [tab, setTab] = useState<"stock" | "opening" | "incoming">(
     pendingTransfers.length > 0 ? "incoming" : "stock"
   );
@@ -48,7 +57,19 @@ export default function BranchWarehouseModal({
   const [loading, setLoading] = useState(false);
 
   const [searchQ, setSearchQ] = useState("");
-  const [usageFilter, setUsageFilter] = useState<"ALL" | "RETAIL" | "CONSUMABLE">("ALL");
+  const [usageFilter, setUsageFilter] = useState<"ALL" | "RETAIL" | "CONSUMABLE" | "GENERAL">("ALL");
+
+  // Big Four Inline Edit / Cost Pricing State for existing branch items
+  const [editingBranchItem, setEditingBranchItem] = useState<any>(null);
+  const [editItemForm, setEditItemForm] = useState({
+    nameAr: "",
+    usageType: "RETAIL" as "RETAIL" | "CONSUMABLE" | "GENERAL",
+    stockQty: "0",
+    price: "0",
+    costPrice: "0",
+    minStockAlert: "5",
+  });
+  const [savingEditItem, setSavingEditItem] = useState(false);
 
   // Incoming transfer checklist
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
@@ -61,7 +82,7 @@ export default function BranchWarehouseModal({
   const [openingForm, setOpeningForm] = useState({
     nameAr: "",
     category: "STYLING",
-    usageType: "RETAIL" as "RETAIL" | "CONSUMABLE",
+    usageType: "RETAIL" as "RETAIL" | "CONSUMABLE" | "GENERAL",
     unit: "قطعة",
     barcodeType: "AUTO" as "AUTO" | "EXISTING",
     price: "150",
@@ -120,12 +141,15 @@ export default function BranchWarehouseModal({
         const m = data.master;
         setMatchedMaster(m);
         setBarcodeLookupMsg(
-          `✅ باركود ثابت مسجل: "${m.nameAr}" (${m.usageType === "CONSUMABLE" ? "خامة تشغيل" : "منتج بيع"})`
+          `✅ باركود ثابت مسجل: "${m.nameAr}" (${
+            m.usageType === "CONSUMABLE" ? "خامة تشغيل" : m.usageType === "GENERAL" ? "عام: بيع+خامة" : "منتج بيع"
+          })`
         );
         setOpeningForm({
           nameAr: m.nameAr,
           category: m.category || "STYLING",
-          usageType: m.usageType === "CONSUMABLE" ? "CONSUMABLE" : "RETAIL",
+          usageType:
+            m.usageType === "CONSUMABLE" ? "CONSUMABLE" : m.usageType === "GENERAL" ? "GENERAL" : "RETAIL",
           unit: m.unit || "قطعة",
           barcodeType: m.barcodeType === "EXISTING" ? "EXISTING" : "AUTO",
           price: String(m.price || 0),
@@ -170,6 +194,8 @@ export default function BranchWarehouseModal({
           quantity: Number(openingForm.quantity || 0),
           minStockAlert: Number(openingForm.minStockAlert || 5),
           recordedBy: cashierName,
+          callerRole: userRole,
+          actorUserId,
           notes: openingForm.notes,
         }),
       });
@@ -217,6 +243,65 @@ export default function BranchWarehouseModal({
       await onRefreshPos();
     } else {
       onToast("error", data.error || "تعذر تسجيل الصرف");
+    }
+  }
+
+  function handleOpenEditBranchItem(prod: any) {
+    if (!canEditBranchInventory) {
+      onToast("error", "غير مصرح: تعديل الأصناف أو الأرصدة وتسعير التكلفة للأربعة الكبار فقط 🔒");
+      return;
+    }
+    setEditingBranchItem(prod);
+    setEditItemForm({
+      nameAr: prod.nameAr || "",
+      usageType: (prod.usageType || "RETAIL") as "RETAIL" | "CONSUMABLE" | "GENERAL",
+      stockQty: String(prod.stockQty ?? 0),
+      price: String(prod.price ?? 0),
+      costPrice: String(prod.costPrice ?? 0),
+      minStockAlert: String(prod.minStockAlert ?? 5),
+    });
+  }
+
+  async function handleSaveBranchEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingBranchItem || !canEditBranchInventory) return;
+    setSavingEditItem(true);
+    try {
+      const res = await fetch("/api/warehouse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save_product",
+          id: editingBranchItem.id,
+          branchId,
+          nameAr: editItemForm.nameAr.trim(),
+          category: editingBranchItem.category || "STYLING",
+          usageType: editItemForm.usageType,
+          unit: editingBranchItem.unit || "قطعة",
+          barcode: editingBranchItem.barcode || undefined,
+          barcodeType: editingBranchItem.barcodeType || "AUTO",
+          stockQty: Number(editItemForm.stockQty || 0),
+          centralStockQty: editingBranchItem.centralStockQty || 0,
+          price: Number(editItemForm.price || 0),
+          costPrice: Number(editItemForm.costPrice || 0),
+          minStockAlert: Number(editItemForm.minStockAlert || 5),
+          callerRole: userRole,
+          actorUserId,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        onToast("success", `✅ تم تحديث (${editItemForm.nameAr}) وسعر التكلفة بنجاح`);
+        setEditingBranchItem(null);
+        await loadBranchWarehouse();
+        await onRefreshPos();
+      } else {
+        onToast("error", data.error || "تعذر حفظ التعديل");
+      }
+    } catch {
+      onToast("error", "تعذر الاتصال بالخادم");
+    } finally {
+      setSavingEditItem(false);
     }
   }
 
@@ -368,11 +453,12 @@ export default function BranchWarehouseModal({
                     className="w-full pr-9 pl-3 py-2.5 rounded-xl bg-black/60 border border-white/15 text-xs text-white focus:border-emerald-400 outline-none"
                   />
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {[
                     { id: "ALL", label: `الكل (${branchProducts.length})` },
                     { id: "RETAIL", label: "منتجات بيع 🛍️" },
                     { id: "CONSUMABLE", label: "خامات تشغيل ✂️" },
+                    { id: "GENERAL", label: "عام: بيع+خامة 🔄" },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -389,6 +475,106 @@ export default function BranchWarehouseModal({
                   ))}
                 </div>
               </div>
+
+              {!canEditBranchInventory ? (
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-2 text-[11px] font-bold text-amber-200">
+                  <Lock className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    تعديل أصناف المخزن أو تغيير الأرصدة وتسعير التكلفة بأي فرع مقفول ومصرح به للأربعة الكبار فقط 🔒
+                  </span>
+                </div>
+              ) : (
+                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-[11px] font-bold text-emerald-200">
+                  <Edit className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>
+                    صلاحية الأربعة الكبار مفعّلة: يمكنك تعديل الأرصدة والأسعار واستكمال أسعار التكلفة لأي صنف بالفرع مباشرة.
+                  </span>
+                </div>
+              )}
+
+              {editingBranchItem && canEditBranchInventory && (
+                <form
+                  onSubmit={handleSaveBranchEdit}
+                  className="p-4 rounded-2xl bg-amber-500/10 border-2 border-amber-500/40 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-black text-amber-300 flex items-center gap-1.5">
+                      <Edit className="w-4 h-4" />
+                      <span>تعديل صنف الفرع وتسعير التكلفة: {editingBranchItem.nameAr}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingBranchItem(null)}
+                      className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      ✕ إلغاء
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+                    <div className="sm:col-span-2">
+                      <label className="text-[10px] text-slate-300 font-bold block mb-1">اسم الصنف</label>
+                      <input
+                        required
+                        value={editItemForm.nameAr}
+                        onChange={(e) => setEditItemForm({ ...editItemForm, nameAr: e.target.value })}
+                        className="w-full py-1.5 px-2.5 rounded-lg bg-black/70 border border-white/15 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-300 font-bold block mb-1">التصنيف</label>
+                      <select
+                        value={editItemForm.usageType}
+                        onChange={(e) => setEditItemForm({ ...editItemForm, usageType: e.target.value as any })}
+                        className="w-full py-1.5 px-2 rounded-lg bg-black/70 border border-white/15 text-white"
+                      >
+                        <option value="RETAIL">بيع للعملاء</option>
+                        <option value="CONSUMABLE">خامة تشغيل</option>
+                        <option value="GENERAL">عام (بيع+خامة)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-300 font-bold block mb-1">الرصيد بالفرع</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={editItemForm.stockQty}
+                        onChange={(e) => setEditItemForm({ ...editItemForm, stockQty: e.target.value })}
+                        className="w-full py-1.5 px-2 rounded-lg bg-black/70 border border-white/15 text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-300 font-bold block mb-1">سعر البيع</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={editItemForm.price}
+                        onChange={(e) => setEditItemForm({ ...editItemForm, price: e.target.value })}
+                        className="w-full py-1.5 px-2 rounded-lg bg-black/70 border border-white/15 text-amber-300 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-emerald-300 font-bold block mb-1">سعر التكلفة</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={editItemForm.costPrice}
+                        onChange={(e) => setEditItemForm({ ...editItemForm, costPrice: e.target.value })}
+                        className="w-full py-1.5 px-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingEditItem}
+                      className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{savingEditItem ? "جاري الحفظ..." : "حفظ التعديلات وتسعير التكلفة"}</span>
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {filteredBranchStock.length === 0 ? (
                 <div className="p-10 rounded-2xl border border-dashed border-white/15 text-center space-y-3">
@@ -416,8 +602,8 @@ export default function BranchWarehouseModal({
                         <th className="p-3">الباركود الثابت</th>
                         <th className="p-3">النوع</th>
                         <th className="p-3">الرصيد بالفرع</th>
-                        <th className="p-3">السعر</th>
-                        <th className="p-3">إجراء سريع</th>
+                        <th className="p-3">السعر / التكلفة</th>
+                        <th className="p-3">إجراء سريع / تعديل</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
@@ -432,12 +618,18 @@ export default function BranchWarehouseModal({
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-black inline-flex items-center gap-1 ${
                                   p.usageType === "CONSUMABLE"
                                     ? "bg-sky-500/20 text-sky-300"
+                                    : p.usageType === "GENERAL"
+                                    ? "bg-purple-500/20 text-purple-300"
                                     : "bg-emerald-500/20 text-emerald-300"
                                 }`}
                               >
                                 {p.usageType === "CONSUMABLE" ? (
                                   <>
                                     <Scissors className="w-3 h-3" /> خامة تشغيل
+                                  </>
+                                ) : p.usageType === "GENERAL" ? (
+                                  <>
+                                    <span>🔄 عام (بيع+خامة)</span>
                                   </>
                                 ) : (
                                   <>
@@ -459,21 +651,41 @@ export default function BranchWarehouseModal({
                               </span>
                             </td>
                             <td className="p-3 font-mono font-bold text-emerald-300">
-                              {p.price} ج.م
+                              <div>{p.price} ج.م</div>
+                              <div className="text-[10px] text-slate-400">
+                                تكلفة: {p.costPrice ? `${p.costPrice} ج.م` : "لاحقاً"}
+                              </div>
                             </td>
                             <td className="p-3">
-                              {p.usageType === "CONSUMABLE" ? (
-                                <button
-                                  type="button"
-                                  disabled={p.stockQty <= 0}
-                                  onClick={() => handleQuickConsume(p)}
-                                  className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[11px] font-black cursor-pointer disabled:opacity-40"
-                                >
-                                  -1 صرف للعمل
-                                </button>
-                              ) : (
-                                <span className="text-[10px] text-slate-400">متاح للبيع المباشر بالـ POS</span>
-                              )}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {(p.usageType === "CONSUMABLE" || p.usageType === "GENERAL") && (
+                                  <button
+                                    type="button"
+                                    disabled={p.stockQty <= 0}
+                                    onClick={() => handleQuickConsume(p)}
+                                    className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[11px] font-black cursor-pointer disabled:opacity-40"
+                                  >
+                                    -1 صرف للعمل
+                                  </button>
+                                )}
+                                {canEditBranchInventory ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditBranchItem(p)}
+                                    className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                    title="تعديل الصنف / تسعير التكلفة (الأربعة الكبار)"
+                                  >
+                                    <Edit className="w-3 h-3 text-amber-300" />
+                                    <span>تعديل</span>
+                                  </button>
+                                ) : (
+                                  p.usageType === "RETAIL" && (
+                                    <span className="text-[10px] text-slate-400 inline-flex items-center gap-1">
+                                      <Lock className="w-3 h-3 text-slate-500" /> متاح للبيع
+                                    </span>
+                                  )
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -591,6 +803,7 @@ export default function BranchWarehouseModal({
                   >
                     <option value="RETAIL">بضاعة بيع للعملاء (Retail)</option>
                     <option value="CONSUMABLE">خامة تشغيل واستهلاك (Consumable)</option>
+                    <option value="GENERAL">عام — بيع للعملاء + خامة تشغيل (General) 🔄</option>
                   </select>
                 </div>
 
@@ -629,7 +842,9 @@ export default function BranchWarehouseModal({
                 </div>
 
                 <div>
-                  <label className="text-slate-300 font-bold block mb-1">تكلفة الشراء للوحدة (ج.م)</label>
+                  <label className="text-slate-300 font-bold block mb-1">
+                    تكلفة الشراء للوحدة (ج.م) <span className="text-[10px] text-slate-400 font-normal">(اختياري حالياً)</span>
+                  </label>
                   <input
                     type="number"
                     min={0}

@@ -2,6 +2,24 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendPushNotifications } from "@/lib/push";
 
+const BIG_FOUR_ROLES = new Set(["owner", "general_manager", "operations_manager"]);
+
+async function verifyBigFourAccess(callerRole?: string | null, actorUserId?: string | null): Promise<boolean> {
+  if (BIG_FOUR_ROLES.has(String(callerRole || "").toLowerCase().trim())) {
+    return true;
+  }
+  if (actorUserId) {
+    const actor = await prisma.user.findUnique({
+      where: { id: actorUserId },
+      select: { role: true },
+    });
+    if (actor && BIG_FOUR_ROLES.has(String(actor.role || "").toLowerCase().trim())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // Function to generate unique Barcode (format: DKN-XXXXXX)
 async function generateUniqueBarcode(): Promise<string> {
   let unique = false;
@@ -278,7 +296,22 @@ export async function POST(req: Request) {
         consumptionRule,
         estimatedUsesPerUnit,
         branchId,
+        callerRole,
+        actorUserId,
       } = body;
+
+      if (id) {
+        const isBigFour = await verifyBigFourAccess(callerRole, actorUserId);
+        if (!isBigFour) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "غير مصرح: تعديل المخزون أو تسعير التكلفة في أي فرع متاح فقط للأربعة الكبار 🔒",
+            },
+            { status: 403 }
+          );
+        }
+      }
 
       if (!nameAr || !nameAr.trim()) {
         return NextResponse.json({ success: false, error: "اسم الصنف أو الخامة مطلوب" }, { status: 400 });
@@ -500,7 +533,11 @@ export async function POST(req: Request) {
         minStockAlert,
         recordedBy,
         notes,
+        callerRole,
+        actorUserId,
       } = body;
+
+      const isBigFour = await verifyBigFourAccess(callerRole, actorUserId);
 
       const qty = Number(quantity || 0);
       if (!branchId || qty <= 0) {
@@ -552,6 +589,15 @@ export async function POST(req: Request) {
       });
 
       if (branchCopy) {
+        if (!isBigFour) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `الصنف (${branchCopy.nameAr}) مسجل بالفعل برصيد (${branchCopy.stockQty}) — تعديل أرصدة أو أسعار الأصناف الموجودة متاح فقط للأربعة الكبار 🔒`,
+            },
+            { status: 403 }
+          );
+        }
         branchCopy = await prisma.product.update({
           where: { id: branchCopy.id },
           data: {
@@ -559,6 +605,7 @@ export async function POST(req: Request) {
             barcode: masterProduct.barcode || branchCopy.barcode,
             ...(price !== undefined && price !== "" ? { price: Number(price) } : {}),
             ...(costPrice !== undefined && costPrice !== "" ? { costPrice: Number(costPrice) } : {}),
+            ...(usageType ? { usageType } : {}),
           },
         });
       } else {
@@ -825,7 +872,14 @@ export async function POST(req: Request) {
 
     // 3.3 DELETE PRODUCT (and optionally matching branch copies if central product deleted)
     if (action === "delete_product") {
-      const { productId } = body;
+      const { productId, callerRole, actorUserId } = body;
+      const isBigFour = await verifyBigFourAccess(callerRole, actorUserId);
+      if (!isBigFour) {
+        return NextResponse.json(
+          { success: false, error: "غير مصرح: حذف الأصناف من المخزن متاح فقط للأربعة الكبار 🔒" },
+          { status: 403 }
+        );
+      }
       if (!productId) {
         return NextResponse.json({ success: false, error: "معرف الصنف مطلوب" }, { status: 400 });
       }
@@ -919,6 +973,15 @@ export async function DELETE(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
+    const callerRole = searchParams.get("callerRole");
+    const actorUserId = searchParams.get("actorUserId");
+    const isBigFour = await verifyBigFourAccess(callerRole, actorUserId);
+    if (!isBigFour) {
+      return NextResponse.json(
+        { success: false, error: "غير مصرح: حذف الأصناف من المخزن متاح فقط للأربعة الكبار 🔒" },
+        { status: 403 }
+      );
+    }
     if (!id) {
       return NextResponse.json({ success: false, error: "معرف الصنف مطلوب" }, { status: 400 });
     }

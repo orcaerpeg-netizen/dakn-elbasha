@@ -278,7 +278,13 @@ export default function ServiceRecipesPanel({
                   <option value="">— اختر من أصناف المخزن أو اكتب خامة يدوياً بالأسفل —</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.nameAr} ({p.usageType === "CONSUMABLE" ? "خامة تشغيل" : "منتج"}) • {p.unit}
+                      {p.nameAr} (
+                      {p.usageType === "CONSUMABLE"
+                        ? "خامة تشغيل"
+                        : p.usageType === "GENERAL"
+                        ? "عام: بيع+خامة"
+                        : "منتج بيع"}
+                      ) • {p.unit}
                     </option>
                   ))}
                 </select>
