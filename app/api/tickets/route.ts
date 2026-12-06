@@ -48,6 +48,32 @@ async function verifyBigFourActor(body: any) {
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
+    const ticketNumber = searchParams.get("ticketNumber");
+    if (ticketNumber) {
+      const ticket = await prisma.ticket.findFirst({
+        where: {
+          OR: [{ ticketNumber: ticketNumber.trim() }, { id: ticketNumber.trim() }],
+        },
+        select: {
+          id: true,
+          ticketNumber: true,
+          customerName: true,
+          services: true,
+          retailItems: true,
+          servicesTotal: true,
+          retailTotal: true,
+          discount: true,
+          tipAmount: true,
+          finalAmount: true,
+          paymentMethod: true,
+          status: true,
+          createdAt: true,
+          branch: { select: { name: true, address: true, phone: true } },
+          specialist: { select: { name: true } },
+        },
+      });
+      return NextResponse.json({ success: Boolean(ticket), ticket: ticket || null });
+    }
     const branchId = searchParams.get("branchId");
     const specialistId = searchParams.get("specialistId");
     const status = searchParams.get("status");

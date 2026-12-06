@@ -3,12 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const host =
-    req.headers.get("x-forwarded-host") ||
-    req.headers.get("host") ||
-    "dakn-elbasha-flame.vercel.app";
+  const envOrigin = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
   const proto = req.headers.get("x-forwarded-proto") || "https";
-  const cleanOrigin = `${proto}://${host}`.replace(/\/+$/, "");
+  const cleanOrigin = envOrigin || (host ? `${proto}://${host}`.replace(/\/+$/, "") : "http://localhost:3000");
 
   const psScript = `
 $ErrorActionPreference = 'SilentlyContinue'

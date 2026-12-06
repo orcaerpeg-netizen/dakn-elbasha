@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
+import { getPublicAppOrigin } from "@/lib/public-url";
 import {
   Download,
   Monitor,
@@ -54,9 +55,10 @@ export default function PwaInstallButton({
   useEffect(() => {
     if (typeof window === "undefined") return;
     setMounted(true);
-    setCurrentOrigin(window.location.origin);
+    const origin = getPublicAppOrigin();
+    setCurrentOrigin(origin);
 
-    const targetUrl = `${window.location.origin}/?source=basha_app_install`;
+    const targetUrl = `${origin}/?source=basha_app_install`;
     QRCode.toDataURL(targetUrl, {
       width: 280,
       margin: 1,

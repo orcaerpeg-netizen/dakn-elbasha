@@ -8,8 +8,13 @@ function generateOtp(): string {
 
 async function sendOtpEmail(toEmail: string, code: string, customerName: string) {
   try {
-    const user = process.env.EMAIL_USER || process.env.GMAIL_USER || process.env.SMTP_USER || "hamzaovet@gmail.com";
-    const pass = process.env.EMAIL_PASS || process.env.GMAIL_PASS || process.env.SMTP_PASS || "goyl rmse icox vrdh";
+    const user = process.env.EMAIL_USER || process.env.GMAIL_USER || process.env.SMTP_USER;
+    const pass = process.env.EMAIL_PASS || process.env.GMAIL_PASS || process.env.SMTP_PASS;
+
+    if (!user || !pass) {
+      console.warn("EMAIL_USER / EMAIL_PASS not set in .env; skipping OTP email send.");
+      return { sent: false, error: "SMTP not configured" };
+    }
 
     const transporter = nodemailer.createTransport({
       service: "gmail",

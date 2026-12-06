@@ -116,10 +116,16 @@ export default function CashierPosPage() {
   const [receiptPrintMode, setReceiptPrintMode] = useState<"THERMAL_80MM" | "A4_INVOICE">("THERMAL_80MM");
   const [receiptQrDataUrl, setReceiptQrDataUrl] = useState<string>("");
 
-  // Generate Crisp QR Code for the receipt
+  // Generate Crisp QR Code for the receipt dynamically using active domain
   useEffect(() => {
     if (lastPrintedTicket) {
-      const qrData = `https://daknelbasha.com/receipt?ticket=${lastPrintedTicket.ticketNumber || lastPrintedTicket.id}&amount=${lastPrintedTicket.finalAmount}`;
+      const publicBase = (
+        process.env.NEXT_PUBLIC_APP_URL ||
+        (typeof window !== "undefined" ? window.location.origin : "")
+      ).replace(/\/+$/, "");
+      const qrData = `${publicBase}/receipt?ticket=${encodeURIComponent(
+        lastPrintedTicket.ticketNumber || lastPrintedTicket.id
+      )}&amount=${lastPrintedTicket.finalAmount}`;
       QRCode.toDataURL(qrData, {
         width: 180,
         margin: 1,
@@ -3242,9 +3248,9 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
         </div>
 
         {/* RIGHT COLUMN: ACTIVE CHECKOUT PANEL (5 cols) */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="p-5 sm:p-6 rounded-3xl bg-[#14141e] border-2 border-amber-500/40 shadow-2xl space-y-5 sticky top-20">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <div className="lg:col-span-5">
+          <div className="p-4 sm:p-5 rounded-3xl bg-[#14141e] border-2 border-amber-500/40 shadow-2xl flex flex-col lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)]">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3 shrink-0">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <Banknote className="w-4 h-4 text-amber-400" />
                 <span>لوحة الحساب والفاتورة</span>
@@ -3264,7 +3270,8 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                 </p>
               </div>
             ) : (
-              <div className="space-y-4 text-xs">
+              <div className="flex flex-col flex-1 min-h-0">
+                <div className="flex-1 min-h-0 overflow-y-auto space-y-3 text-xs pl-1">
                 {/* Client & Specialist Summary */}
                 <div className="p-3 rounded-2xl bg-black/50 border border-white/5 space-y-1">
                   <div className="flex justify-between">
@@ -3508,41 +3515,46 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                   </div>
                 </div>
 
-                {/* Final Total Display */}
-                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between">
-                  <span className="text-sm font-black text-white">المبلغ الصافي المطلوب:</span>
-                  <strong className="text-2xl font-mono font-black text-amber-400">
-                    {calculatedFinal} ج.م
-                  </strong>
                 </div>
 
-                {/* Big Print & Settle Button */}
-                <button
-                  onClick={handleSettleAndPrint}
-                  disabled={settlingTicket}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/20 disabled:opacity-50"
-                >
-                  <Printer className="w-5 h-5" />
-                  <span>
-                    {settlingTicket ? "جارٍ التحصيل..." : `تحصيل ${calculatedFinal} ج.م وطباعة الإيصال 🖨️`}
-                  </span>
-                </button>
+                {/* Pinned Bottom Pay & Print Action Bar (Never Clipped!) */}
+                <div className="shrink-0 pt-3 mt-3 border-t border-white/15 space-y-2.5 bg-[#14141e]">
+                  {/* Final Total Display */}
+                  <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between">
+                    <span className="text-sm font-black text-white">المبلغ الصافي المطلوب:</span>
+                    <strong className="text-xl sm:text-2xl font-mono font-black text-amber-400">
+                      {calculatedFinal} ج.م
+                    </strong>
+                  </div>
 
-                {/* Supervisor Cancellation Request Option */}
-                <div className="pt-2 border-t border-white/5 flex items-center justify-between">
+                  {/* Big Print & Settle Button */}
                   <button
-                    type="button"
-                    onClick={() => setShowCancelRequestModal(selectedTicket)}
-                    className="py-1.5 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    onClick={handleSettleAndPrint}
+                    disabled={settlingTicket}
+                    className="w-full py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition flex items-center justify-center gap-2 shadow-xl shadow-emerald-500/20 disabled:opacity-50 cursor-pointer"
                   >
-                    <span>⚠️</span>
-                    <span>طلب إلغاء / تعديل الفاتورة من المشرف العام</span>
-                  </button>
-                  {selectedTicket.notes?.includes("طلب إلغاء معلق") && (
-                    <span className="text-[10px] text-amber-400 font-bold animate-pulse">
-                      ⏳ قيد مراجعة المشرف
+                    <Printer className="w-5 h-5" />
+                    <span>
+                      {settlingTicket ? "جارٍ التحصيل..." : `تحصيل ${calculatedFinal} ج.م وطباعة الإيصال 🖨️`}
                     </span>
-                  )}
+                  </button>
+
+                  {/* Supervisor Cancellation Request Option */}
+                  <div className="pt-1 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelRequestModal(selectedTicket)}
+                      className="py-1.5 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>⚠️</span>
+                      <span>طلب إلغاء / تعديل الفاتورة من المشرف العام</span>
+                    </button>
+                    {selectedTicket.notes?.includes("طلب إلغاء معلق") && (
+                      <span className="text-[10px] text-amber-400 font-bold animate-pulse">
+                        ⏳ قيد مراجعة المشرف
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

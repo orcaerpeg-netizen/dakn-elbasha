@@ -10,7 +10,8 @@
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "db:seed": "npx tsx scripts/seed.ts"
+    "db:seed": "node scripts/seed_production_vps.mjs",
+    "db:reset-demo": "node scripts/reset_test_data.mjs"
   },
   "engines": {
     "node": ">=20.11.0"

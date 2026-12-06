@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import QRCode from "qrcode";
+import { getPublicAppOrigin } from "@/lib/public-url";
 import {
   QrCode,
   X,
@@ -39,7 +40,7 @@ export default function CardQRModal({
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const origin = window.location.origin;
+      const origin = getPublicAppOrigin();
       setOriginUrl(origin);
 
       // QR 1: Website Link (حجز المواعيد والخدمات أونلاين)
@@ -288,7 +289,7 @@ export default function CardQRModal({
         {/* MODAL ACTIONS */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <p className="text-xs text-slate-400 font-mono">
-            النطاق النشط: <span className="text-amber-400 font-bold">{originUrl || "dakn-elbasha-flame.vercel.app"}</span>
+            النطاق النشط: <span className="text-amber-400 font-bold">{originUrl || "يتم ضبطه من NEXT_PUBLIC_APP_URL"}</span>
           </p>
 
           <div className="flex items-center gap-2">

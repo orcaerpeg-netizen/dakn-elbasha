@@ -16,11 +16,13 @@ set "ZIP_FILE=%TEMP%\Xprinter_XP370B_TSPL_Driver.zip"
 if exist "%DRV_DIR%" rmdir /s /q "%DRV_DIR%"
 mkdir "%DRV_DIR%"
 
-if exist "D:\Work\dakn-elbasha\public\drivers\Xprinter_XP370B_TSPL_Driver.zip" (
-    copy /Y "D:\Work\dakn-elbasha\public\drivers\Xprinter_XP370B_TSPL_Driver.zip" "%ZIP_FILE%" >nul
+if exist "%~dp0..\drivers\Xprinter_XP370B_TSPL_Driver.zip" (
+    copy /Y "%~dp0..\drivers\Xprinter_XP370B_TSPL_Driver.zip" "%ZIP_FILE%" >nul
 ) else (
-    echo Downloading official driver package from server...
-    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://dakn-elbasha-flame.vercel.app/drivers/Xprinter_XP370B_TSPL_Driver.zip' -OutFile '%ZIP_FILE%'"
+    echo Downloading official driver package from active server...
+    set "DRV_URL=%~1"
+    if "%DRV_URL%"=="" set "DRV_URL=https://your-domain.com/drivers/Xprinter_XP370B_TSPL_Driver.zip"
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri '%DRV_URL%' -OutFile '%ZIP_FILE%'"
 )
 
 powershell -NoProfile -Command "Expand-Archive -Path '%ZIP_FILE%' -DestinationPath '%DRV_DIR%' -Force"

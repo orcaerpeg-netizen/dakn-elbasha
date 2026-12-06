@@ -7,15 +7,19 @@ const globalForPrisma = global as unknown as { prisma?: PrismaClient; pool?: Poo
 
 function getPool(): Pool {
   if (!globalForPrisma.pool) {
-    const rawUrl =
-      process.env.DATABASE_URL ||
-      "postgresql://neondb_owner:npg_ZxLPRlB4r7eD@ep-late-union-bad3s1rn-pooler.c-8.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+    const rawUrl = (process.env.DATABASE_URL || "").trim();
+    const isLocalDb =
+      !rawUrl ||
+      rawUrl.includes("localhost") ||
+      rawUrl.includes("127.0.0.1") ||
+      rawUrl.includes("sslmode=disable");
 
     globalForPrisma.pool = new Pool({
-      connectionString: rawUrl,
+      connectionString:
+        rawUrl || "postgresql://placeholder:placeholder@127.0.0.1:5432/dakn_elbasha",
       max: 15,
       connectionTimeoutMillis: 30000,
-      ssl: { rejectUnauthorized: false },
+      ...(isLocalDb ? {} : { ssl: { rejectUnauthorized: false } }),
     });
   }
   return globalForPrisma.pool;

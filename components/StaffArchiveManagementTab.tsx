@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import QRCode from "qrcode";
+import { getPublicAppOrigin } from "@/lib/public-url";
 import {
   FolderArchive,
   UserCheck,
@@ -208,7 +209,8 @@ export default function StaffArchiveManagementTab({
   // Generate QR Code on Mount
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const url = `${window.location.origin}/careers`;
+      const origin = getPublicAppOrigin();
+      const url = `${origin}/careers`;
       setCareersPublicUrl(url);
 
       QRCode.toDataURL(url, {

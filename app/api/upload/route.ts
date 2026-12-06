@@ -32,41 +32,44 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Try ImgBB quickly with a strict 4.5-second timeout and JSON verification
-    const apiKey =
+    // 1. Try ImgBB quickly if API key is configured, else fall back to PostgreSQL storage
+    const apiKey = (
       process.env.IMGBB_API_KEY ||
       process.env.NEXT_PUBLIC_IMGBB_API_KEY ||
-      "1705736b8f2b46dcbaeec8a6025aca83";
+      ""
+    ).trim();
 
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4500);
+    if (apiKey) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4500);
 
-      const bodyPayload = new URLSearchParams();
-      bodyPayload.append("image", cleanBase64);
+        const bodyPayload = new URLSearchParams();
+        bodyPayload.append("image", cleanBase64);
 
-      const imgbbRes = await fetch(`https://api.imgbb.com/1/upload?key=${apiKey}`, {
-        method: "POST",
-        body: bodyPayload,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
+        const imgbbRes = await fetch(`https://api.imgbb.com/1/upload?key=${apiKey}`, {
+          method: "POST",
+          body: bodyPayload,
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
 
-      const ct = imgbbRes.headers.get("content-type") || "";
-      if (imgbbRes.ok && ct.includes("application/json")) {
-        const data = await imgbbRes.json();
-        if (data?.success && data.data?.url) {
-          return NextResponse.json({
-            success: true,
-            url: data.data.url,
-            displayUrl: data.data.display_url || data.data.url,
-            thumbUrl: data.data.thumb?.url || data.data.url,
-            storage: "imgbb",
-          });
+        const ct = imgbbRes.headers.get("content-type") || "";
+        if (imgbbRes.ok && ct.includes("application/json")) {
+          const data = await imgbbRes.json();
+          if (data?.success && data.data?.url) {
+            return NextResponse.json({
+              success: true,
+              url: data.data.url,
+              displayUrl: data.data.display_url || data.data.url,
+              thumbUrl: data.data.thumb?.url || data.data.url,
+              storage: "imgbb",
+            });
+          }
         }
+      } catch {
+        // ImgBB timed out, blocked, or returned non-JSON HTML -> seamless fallback below
       }
-    } catch {
-      // ImgBB timed out, blocked, or returned non-JSON HTML -> seamless fallback below
     }
 
     // 2. Permanent, instant fallback in Neon PostgreSQL served via /api/images/[id]
