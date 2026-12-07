@@ -12,11 +12,16 @@ async function main() {
     process.exit(1);
   }
 
+  const wipeProducts = process.argv.includes("--wipe-products");
   const pool = new Pool({ connectionString: url });
   const client = await pool.connect();
 
   try {
-    console.log("Cleaning demo/transactional records and warehouse inventory...");
+    console.log(
+      wipeProducts
+        ? "Cleaning demo/transactional records INCLUDING warehouse products (--wipe-products)..."
+        : "Cleaning customer/POS demo records ONLY (keeping Warehouse Products intact)..."
+    );
     await client.query("BEGIN");
 
     const wipeTables = [
@@ -33,11 +38,16 @@ async function main() {
       "Customer",
       "ChatMessage",
       "JobApplication",
-      "MaterialConsumptionLog",
-      "StockTransfer",
-      "StockPurchase",
-      "Product",
     ];
+
+    if (wipeProducts) {
+      wipeTables.push(
+        "MaterialConsumptionLog",
+        "StockTransfer",
+        "StockPurchase",
+        "Product"
+      );
+    }
 
     for (const tbl of wipeTables) {
       const res = await client.query(`DELETE FROM "${tbl}"`);
@@ -46,9 +56,8 @@ async function main() {
 
     await client.query(`UPDATE "Specialist" SET "status" = 'AVAILABLE', "statusReason" = NULL`);
     await client.query("COMMIT");
-    console.log("Database demo data & test inventory cleared cleanly.");
+    console.log("Demo records cleared cleanly.");
 
-    // Export structural master tables for clean Hostinger VPS initialization
     const masterTables = [
       "Branch",
       "User",
@@ -60,6 +69,9 @@ async function main() {
       "StaffDossier",
       "SystemSettings",
       "UploadedImage",
+      "Product",
+      "StockPurchase",
+      "StockTransfer",
     ];
 
     const seedSnapshot = {};

@@ -33,6 +33,9 @@ async function main() {
     "StaffDossier",
     "SystemSettings",
     "UploadedImage",
+    "Product",
+    "StockPurchase",
+    "StockTransfer",
   ];
 
   try {

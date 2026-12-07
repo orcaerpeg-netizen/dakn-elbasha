@@ -289,7 +289,7 @@ export default function CardQRModal({
         {/* MODAL ACTIONS */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <p className="text-xs text-slate-400 font-mono">
-            النطاق النشط: <span className="text-amber-400 font-bold">{originUrl || "يتم ضبطه من NEXT_PUBLIC_APP_URL"}</span>
+            النطاق النشط: <span className="text-amber-400 font-bold">{originUrl || "https://hammamelbasha.com"}</span>
           </p>
 
           <div className="flex items-center gap-2">

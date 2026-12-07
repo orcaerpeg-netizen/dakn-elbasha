@@ -21,7 +21,7 @@ if exist "%~dp0..\drivers\Xprinter_XP370B_TSPL_Driver.zip" (
 ) else (
     echo Downloading official driver package from active server...
     set "DRV_URL=%~1"
-    if "%DRV_URL%"=="" set "DRV_URL=https://your-domain.com/drivers/Xprinter_XP370B_TSPL_Driver.zip"
+    if "%DRV_URL%"=="" set "DRV_URL=https://hammamelbasha.com/drivers/Xprinter_XP370B_TSPL_Driver.zip"
     powershell -NoProfile -Command "Invoke-WebRequest -Uri '%DRV_URL%' -OutFile '%ZIP_FILE%'"
 )
 
