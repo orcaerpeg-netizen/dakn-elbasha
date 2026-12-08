@@ -258,7 +258,7 @@ export default function CCTVMonitoringTab({
 
         ctx.fillStyle = "#f59e0b";
         ctx.font = "bold 20px sans-serif";
-        ctx.fillText("● توثيق أمني رسمي - مجموعة صالونات وسبا وعيادات الباشا VIP", 20, 32);
+        ctx.fillText("● توثيق أمني رسمي - مجموعة صالونات وسبا ومراكز الباشا VIP", 20, 32);
 
         ctx.fillStyle = "#ffffff";
         ctx.font = "bold 18px monospace";
@@ -517,7 +517,7 @@ export default function CCTVMonitoringTab({
             </h2>
 
             <p className="text-xs text-slate-400">
-              بث مباشر متواصل لكافة الصالات، مناطق الخزنة والكاشير، أجنحة السبا، عيادات نيو سكين VIP مع تحكم كامل بالـ PTZ والتسجيل الأمني.
+              بث مباشر متواصل لكافة الصالات، مناطق الخزنة والكاشير، أجنحة السبا، ومراكز كير إن كيف VIP مع تحكم كامل بالـ PTZ والتسجيل الأمني.
             </p>
           </div>
 
@@ -678,7 +678,7 @@ export default function CCTVMonitoringTab({
                   : "bg-white/5 border border-white/5 text-slate-400 hover:text-white"
               }`}
             >
-              ✨ عيادة نيو سكين والليزر (New Skin)
+              ✨ مركز كير إن كيف والليزر (Care in Cave)
             </button>
 
             <button
@@ -1132,7 +1132,7 @@ export default function CCTVMonitoringTab({
                   >
                     <option value="DAKN">💈 صالون دقن الباشا (رجالي)</option>
                     <option value="HAMMAM">🧖‍♀️ حمام وسبا الباشا (حريمي)</option>
-                    <option value="NEWSKIN">✨ عيادة نيو سكين (New Skin)</option>
+                    <option value="NEWSKIN">✨ مركز كير إن كيف (Care in Cave)</option>
                     <option value="TREASURY">💰 الخزنة الفولاذية والكاشير</option>
                     <option value="OFFICE">👑 مكتب الإدارة والتحكم</option>
                   </select>

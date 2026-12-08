@@ -555,7 +555,7 @@ export default function StaffArchiveManagementTab({
                 <option value="ALL">كافة الأقسام والكيانات</option>
                 <option value="DAKN">💈 صالون دقن الباشا (رجالي)</option>
                 <option value="HAMMAM">🧖‍♀️ حمام وسبا الباشا (حريمي)</option>
-                <option value="NEWSKIN">✨ عيادة كير إن كيف (Care in Cave)</option>
+                <option value="NEWSKIN">✨ مركز كير إن كيف (Care in Cave)</option>
                 <option value="MANAGEMENT">👑 إدارة وحسابات</option>
               </select>
 
@@ -706,7 +706,7 @@ export default function StaffArchiveManagementTab({
                           >
                             {dossier.department === "DAKN" && "دقن الباشا (رجالي)"}
                             {dossier.department === "HAMMAM" && "حمام الباشا (سبا)"}
-                            {dossier.department === "NEWSKIN" && "نيو سكين (عيادة)"}
+                            {dossier.department === "NEWSKIN" && "كير إن كيف (ليزر وبشرة)"}
                             {dossier.department === "MANAGEMENT" && "الإدارة"}
                           </span>
 
@@ -1136,7 +1136,7 @@ export default function StaffArchiveManagementTab({
                 انضم إلى نخبة خبراء مجموعة الباشا الملكية
               </h2>
               <p className="text-xs text-slate-300 font-bold">
-                دقن الباشا (رجالي) • حمام وسبا الباشا (حريمي) • عيادة كير إن كيف (Care in Cave)
+                دقن الباشا (رجالي) • حمام وسبا الباشا (حريمي) • مركز كير إن كيف (Care in Cave)
               </p>
             </div>
 
@@ -1639,7 +1639,7 @@ export default function StaffArchiveManagementTab({
                       : viewingApplication.targetDepartment === "HAMMAM"
                       ? "🧖‍♀️ حمام وسبا الباشا (حريمي)"
                       : viewingApplication.targetDepartment === "NEWSKIN"
-                      ? "✨ عيادة نيو سكين VIP"
+                      ? "✨ مركز كير إن كيف VIP"
                       : "🌟 متاح لأي قسم"}
                   </span>
                 </div>
@@ -2084,7 +2084,7 @@ export default function StaffArchiveManagementTab({
                   >
                     <option value="DAKN">💈 صالون دقن الباشا (رجالي)</option>
                     <option value="HAMMAM">🧖‍♀️ حمام وسبا الباشا (حريمي)</option>
-                    <option value="NEWSKIN">✨ عيادة نيو سكين VIP (ليزر وتجميل)</option>
+                    <option value="NEWSKIN">✨ مركز كير إن كيف VIP (ليزر وتجميل)</option>
                     <option value="MANAGEMENT">👑 إدارة وحسابات</option>
                   </select>
                 </div>

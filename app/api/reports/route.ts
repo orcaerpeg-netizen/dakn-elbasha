@@ -46,7 +46,6 @@ export async function GET(req: Request) {
         }),
         prisma.user.findMany({
           where: {
-            username: { not: "maestro" },
             isActive: true,
             ...(branchId && branchId !== "ALL"
               ? { OR: [{ branchId }, { branchId: null }] }

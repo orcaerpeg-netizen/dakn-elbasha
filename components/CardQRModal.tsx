@@ -97,7 +97,7 @@ export default function CardQRModal({
                 <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
               </h3>
               <p className="text-xs text-amber-200/70">
-                مجموعة صالونات وسبا وعيادات الباشا VIP: حجز المواعيد • تثبيت التطبيق • التوظيف
+                مجموعة صالونات وسبا ومراكز الباشا VIP: حجز المواعيد • تثبيت التطبيق • التوظيف
               </p>
             </div>
           </div>
@@ -278,7 +278,7 @@ export default function CardQRModal({
             <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 font-bold text-center text-[11px]">
               <span>📍 صالون دقن الباشا (رجالي): 73 ترعة الجبل، أمام مستشفى سان بول</span>
               <span className="hidden sm:inline">•</span>
-              <span>📍 حمام الباشا (حريمي) وعيادة نيو سكين: 84 ترعة الجبل، كينج بارك مول</span>
+              <span>📍 حمام الباشا (حريمي) ومركز كير إن كيف: 84 ترعة الجبل، كينج بارك مول</span>
             </div>
             <p className="text-xs text-amber-400 font-mono font-black">
               دقن الباشا: {hadayekPhone} • حمام الباشا: {nasrCityPhone} • الخط الساخن: {hotline}

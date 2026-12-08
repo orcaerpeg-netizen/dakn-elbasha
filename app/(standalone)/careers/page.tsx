@@ -205,7 +205,7 @@ export default function CareersApplicationPage() {
               طلب الالتحاق والعمل بمجموعة الباشا الملكية
             </h1>
             <p className="text-xs text-slate-400 max-w-md mx-auto mt-1 leading-relaxed">
-              دقن الباشا (رجالي) • حمام الباشا (حريمي وسبا) • عيادة كير إن كيف (Care in Cave). نبحث دائماً عن أمهر الكفاءات وأصحاب الخبرة.
+              دقن الباشا (رجالي) • حمام الباشا (حريمي وسبا) • مركز كير إن كيف (Care in Cave). نبحث دائماً عن أمهر الكفاءات وأصحاب الخبرة.
             </p>
           </div>
         </div>
@@ -377,7 +377,7 @@ export default function CareersApplicationPage() {
                     <option value="مساعد حلاق ومغسلة">✂️ مساعد حلاق واستشوار ومغسلة</option>
                     <option value="مصفف شعر واستشوار">💇‍♂️ كوافير ومصفف شعر</option>
                     <option value="خبيرة عناية بالبشرة وميكرو (حريمي)">🧖‍♀️ خبيرة عناية بالبشرة وميكروبليدنج</option>
-                    <option value="أخصائية ليزر وتجميل (New Skin)">✨ أخصائية ليزر وديرما وتجميل</option>
+                    <option value="أخصائية ليزر وتجميل (Care in Cave)">✨ أخصائية ليزر وديرما وتجميل</option>
                     <option value="خبيرة حمام مغربي ومساج">🌸 خبيرة حمام مغربي ودلكة ومساج</option>
                     <option value="كاشير وحسابات">💵 كاشير ومسئول خزينة</option>
                     <option value="موظف/ة استقبال وريسبشن">👩‍💼 موظف/ة استقبال وخدمة عملاء</option>
@@ -396,7 +396,7 @@ export default function CareersApplicationPage() {
                     <option value="ALL">🌟 متاح للعمل في أي قسم حسب الشاغر</option>
                     <option value="DAKN">💈 صالون دقن الباشا (رجالي VIP)</option>
                     <option value="HAMMAM">🧖‍♀️ حمام وسبا الباشا (حريمي VIP)</option>
-                    <option value="NEWSKIN">✨ عيادة نيو سكين VIP (جلدية وليزر)</option>
+                    <option value="NEWSKIN">✨ مركز كير إن كيف VIP (عناية بالبشرة وليزر)</option>
                   </select>
                 </div>
               </div>
@@ -439,7 +439,7 @@ export default function CareersApplicationPage() {
 
               <div>
                 <label className="text-slate-300 font-bold block mb-1">
-                  الصالونات أو العيادات التي عملت بها سابقاً (إن وجدت):
+                  الصالونات أو مراكز التجميل التي عملت بها سابقاً (إن وجدت):
                 </label>
                 <input
                   type="text"

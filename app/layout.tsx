@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import MobilePwaPrompt from "@/components/MobilePwaPrompt";
+import WaterDropletSplash from "@/components/WaterDropletSplash";
 
 export const metadata: Metadata = {
-  title: "مجموعة صالونات وسبا وعيادات الباشا VIP | دقن الباشا • حمام الباشا • Care in Cave",
+  title: "مجموعة صالونات وسبا ومراكز الباشا VIP | دقن الباشا • حمام الباشا • Care in Cave",
   description:
-    "مجموعة الباشا VIP: صالون دقن الباشا للحلاقة الرجالية • حمام الباشا للحمام المغربي والسبا • عيادات كير إن كيف Care in Cave",
+    "مجموعة الباشا VIP: صالون دقن الباشا للحلاقة الرجالية • حمام الباشا للحمام المغربي والسبا • مركز كير إن كيف Care in Cave للعناية بالبشرة والليزر",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -51,6 +52,7 @@ export default function RootLayout({
         suppressHydrationWarning
         className="min-h-screen bg-[#0a0a0e] text-slate-100 antialiased selection:bg-amber-500 selection:text-black font-sans"
       >
+        <WaterDropletSplash />
         {children}
         <MobilePwaPrompt />
         <script

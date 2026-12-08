@@ -1107,7 +1107,7 @@ export default function CoordinatorControlPage() {
 
   const activeBranchName = useMemo(() => {
     const bId = currentUser?.branchId || (selectedBranchId !== "ALL" ? selectedBranchId : "");
-    if (!bId) return "كافة الفروع الموحدة (دقن • حمام • نيو سكين)";
+    if (!bId) return "كافة الفروع الموحدة (دقن • حمام • كير إن كيف)";
     return branches.find((b) => b.id === bId)?.name || currentUser?.branch?.name || "الفرع التابع";
   }, [branches, currentUser, selectedBranchId]);
 

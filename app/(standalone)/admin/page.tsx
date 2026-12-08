@@ -165,7 +165,7 @@ export default function AdminPage() {
     (b) => b.code === "BR-DAKN-MEN" || b.name?.includes("دقن") || b.name?.includes("رجالي")
   );
   const newSkinBranch = branches.find(
-    (b) => b.code === "BR-NEWSKIN" || b.name?.includes("نيو سكين") || b.name?.includes("Skin")
+    (b) => b.code === "BR-NEWSKIN" || b.name?.includes("كير إن كيف") || b.name?.includes("Care in Cave")
   );
 
   // Operations managers follow Dakn & Hammam branches
@@ -178,12 +178,13 @@ export default function AdminPage() {
 
   // New Skin (Clinic/Laser) vs Women's Spa (Hammam) vs Men's (Dakn) vs Central (ALL)
   const isNewSkinTheme = Boolean(
-    currentUser?.branch?.name?.includes("نيو سكين") ||
-    currentUser?.branch?.name?.includes("Skin") ||
+    currentUser?.branch?.name?.includes("كير إن كيف") ||
+    currentUser?.branch?.name?.includes("Care in Cave") ||
     currentUser?.branch?.code === "BR-NEWSKIN" ||
     currentUser?.username?.includes("skin") ||
     (newSkinBranch && activeBranchId === newSkinBranch.id) ||
-    (branches.find((b) => b.id === activeBranchId)?.name?.includes("نيو سكين")) ||
+    (branches.find((b) => b.id === activeBranchId)?.name?.includes("كير إن كيف")) ||
+    (branches.find((b) => b.id === activeBranchId)?.name?.includes("Care in Cave")) ||
     (branches.find((b) => b.id === activeBranchId)?.code === "BR-NEWSKIN")
   );
   const isWomenTheme = Boolean(
@@ -2048,7 +2049,7 @@ export default function AdminPage() {
     srv.nameAr?.includes("ميكرو") ||
     srv.nameAr?.includes("مايكرو") ||
     srv.nameAr?.includes("Skin") ||
-    srv.nameAr?.includes("نيو سكين");
+    srv.nameAr?.includes("كير إن كيف") || srv.nameAr?.includes("Care in Cave");
 
   const isServiceForWomen = (srv: any) =>
     !isServiceForNewSkin(srv) && (
@@ -2112,12 +2113,8 @@ export default function AdminPage() {
     ? offers.filter((o) => o.branchId === activeBranchId || (!o.badge?.includes("حمام") && !o.titleAr?.includes("حمام") && !o.titleAr?.includes("سيدات")))
     : offers;
 
-  // 6. Filtered Users (Branch Manager sees only their branch staff, Maestro is COMPLETELY INVISIBLE to all other users!)
+  // 6. Filtered Users (Branch Manager sees only their branch staff; Maestro is visible & editable for owners/GMs)
   const filteredUsers = users.filter((u) => {
-    // Maestro (System Creator & Developer) is strictly invisible to all other accounts
-    if (u.username === "maestro" && currentUser?.username !== "maestro") {
-      return false;
-    }
     if (isBranchManager) {
       return u.branchId === activeBranchId;
     }
@@ -4975,21 +4972,21 @@ export default function AdminPage() {
               <div>
                 <h3 className="text-base font-black text-white">
                   {isNewSkinTheme
-                    ? "قائمة خدمات عيادة نيو سكين VIP (حجرة الاسكين & حجرة الليزر 💎)"
+                    ? "قائمة خدمات مركز كير إن كيف VIP (حجرة الاسكين & حجرة الليزر 💎)"
                     : isWomenTheme
                     ? "قائمة خدمات حمام الباشا والسبا النسائي (صالون وسبا العرائس 🧖‍♀️)"
                     : isMenTheme
                     ? "قائمة خدمات صالون دقن الباشا (حلاقة وأناقة الرجل 💈)"
-                    : "دليل الخدمات التجميلية لكافة الفروع (دقن الباشا & حمام الباشا & نيو سكين)"}
+                    : "دليل الخدمات التجميلية لكافة الفروع (دقن الباشا & حمام الباشا & كير إن كيف)"}
                 </h3>
                 <p className="text-xs text-slate-400">
                   {isNewSkinTheme
-                    ? "إدارة خدمات عيادة نيو سكين: باديكير سبا، مايكروبليدينج، ديرمابن، وجلسات إزالة الشعر بالليزر 💎"
+                    ? "إدارة خدمات مركز كير إن كيف: باديكير سبا، مايكروبليدينج، ديرمابن، وجلسات إزالة الشعر بالليزر 💎"
                     : isWomenTheme
                     ? "إضافة وتعديل باقات الحمام المغربي، السويت، الهيدروفيشل، المساج، وتصفيف السيدات والعرائس ✨"
                     : isMenTheme
                     ? "إضافة وتعديل خدمات قص الشعر، حلاقة الذقن، تنظيف البشرة، وبروتين الرجال 💈"
-                    : "إدارة وتسعير خدمات الصالون الرجالي والسبا النسائي وعيادة الليزر وتفعيلها على اللاندينج"}
+                    : "إدارة وتسعير خدمات الصالون الرجالي والسبا النسائي ومركز البشرة والليزر وتفعيلها على اللاندينج"}
                 </p>
               </div>
 
@@ -5510,7 +5507,7 @@ export default function AdminPage() {
                             ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                             : "bg-pink-500/20 text-pink-300 border-pink-500/40"
                         }`}>
-                          {u.role === "owner" && (u.username === "maestro" ? "المطور والمالك (Maestro) 👑" : "المدير العام والمالك 🏢👑")}
+                          {u.role === "owner" && (u.username === "maestro" ? "المالك / مدير النظام (Maestro) 👑" : "المدير العام والمالك 🏢👑")}
                           {u.role === "general_manager" && "المدير العام 🏢"}
                           {u.role === "operations_manager" && "مدير عمليات (دقن + حمام) 👔"}
                           {u.role === "sales" && "طقم السيلز والحجوزات 📅"}
@@ -5547,18 +5544,16 @@ export default function AdminPage() {
                             <span>تعديل ✏️</span>
                           </button>
 
-                          {u.username !== "maestro" && (
-                            <button
-                              onClick={() => handleToggleUserActive(u.id, u.isActive)}
-                              className={`py-1 px-2.5 rounded-xl text-[11px] font-bold transition border ${
-                                u.isActive
-                                  ? "bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border-rose-500/30"
-                                  : "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                              }`}
-                            >
-                              {u.isActive ? "تعطيل 🚫" : "تفعيل 🟢"}
-                            </button>
-                          )}
+                          <button
+                            onClick={() => handleToggleUserActive(u.id, u.isActive)}
+                            className={`py-1 px-2.5 rounded-xl text-[11px] font-bold transition border ${
+                              u.isActive
+                                ? "bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border-rose-500/30"
+                                : "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                            }`}
+                          >
+                            {u.isActive ? "تعطيل 🚫" : "تفعيل 🟢"}
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -6607,8 +6602,8 @@ export default function AdminPage() {
                     onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
                     className="w-full py-2 px-3 rounded-xl bg-black/60 border border-white/10 text-white focus:outline-none focus:border-amber-400"
                   >
-                    {currentUser?.username === "maestro" && (
-                      <option value="owner">المالك الأساسي (Maestro)</option>
+                    {(currentUser?.username === "maestro" || currentUser?.role === "owner" || currentUser?.role === "general_manager") && (
+                      <option value="owner">المالك الأساسي (Owner)</option>
                     )}
                     <option value="general_manager">المدير العام للمجموعة 🏢👑</option>
                     <option value="operations_manager">مدير عمليات (دقن الباشا + حمام الباشا) 👔</option>
@@ -7047,7 +7042,7 @@ export default function AdminPage() {
                       </>
                     ) : (
                       <>
-                        <optgroup label="💎 عيادة نيو سكين VIP (ليزر وعناية)">
+                        <optgroup label="💎 مركز كير إن كيف VIP (ليزر وعناية بالبشرة)">
                           <option value="NEWSKIN_PEDICURE">باديكير سبا إيطالي علاجي 💅</option>
                           <option value="NEWSKIN_MICRO">مايكروبليدينج وتوريد شفايف ✨</option>
                           <option value="NEWSKIN_DERMA">ديرمابن وميزوثيرابي نضارة 🔬</option>

@@ -77,10 +77,10 @@ export async function GET(req: Request) {
           notes: "تغطي ريسبشن ومكتب الاستقبال الحريمي (خارج غرف الخدمات)",
         },
         {
-          name: "كاميرا 4: جناح عيادة نيو سكين وغرف الليزر",
+          name: "كاميرا 4: جناح مركز كير إن كيف وغرف الليزر",
           branchId: newskinBranch?.id || null,
           venueType: "NEWSKIN",
-          locationDescription: "عيادة نيو سكين New Skin VIP - ممر غرف الديرما والباديكير والليزر",
+          locationDescription: "مركز كير إن كيف Care in Cave VIP - ممر غرف الديرما والباديكير والليزر",
           feedType: "SIMULATION",
           channelNumber: 4,
           streamQuality: "2K",

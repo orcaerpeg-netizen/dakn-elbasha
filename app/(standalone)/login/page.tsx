@@ -314,7 +314,7 @@ export default function StaffLoginPage() {
             </div>
             <div
               className="w-16 h-14 sm:w-20 sm:h-16 rounded-2xl overflow-hidden border-2 border-teal-400/80 bg-[#181715] shadow-xl shadow-teal-500/25 p-0.5 hover:scale-105 transition"
-              title="عيادة كير إن كيف (Care in Cave)"
+              title="مركز كير إن كيف (Care in Cave)"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img

@@ -12,11 +12,6 @@ export async function GET(req: Request) {
       where.OR = [{ branchId }, { branchId: null }];
     }
 
-    // Maestro (System Creator & Developer) is strictly invisible to all other accounts!
-    if (requester?.trim().toLowerCase() !== "maestro") {
-      where.username = { not: "maestro" };
-    }
-
     const users = await prisma.user.findMany({
       where,
       orderBy: { createdAt: "asc" },
@@ -105,15 +100,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, error: "معرف المستخدم مطلوب" }, { status: 400 });
     }
 
-    // Owner & Developer protection: Maestro can NEVER be edited, modified, or disabled by anyone else!
     const targetUser = await prisma.user.findUnique({ where: { id } });
-    const requester = (body.requester || req.headers.get("x-user-username"))?.trim().toLowerCase();
-    if (targetUser?.username === "maestro" && requester !== "maestro") {
-      return NextResponse.json(
-        { success: false, error: "حساب المطور والمالك الأساسي (Maestro) محمي بالكامل ومحجوب عن التعديل" },
-        { status: 403 }
-      );
-    }
 
     if (username && username.trim().toLowerCase() !== targetUser?.username) {
       const exists = await prisma.user.findUnique({

@@ -113,7 +113,7 @@ export function buildShiftDetailedHtmlReport(ctx: {
 <body>
   <div class="header">
     <div>
-      <div class="title">مجموعة صالونات وسبا وعيادات الباشا VIP 👑</div>
+      <div class="title">مجموعة صالونات وسبا ومراكز الباشا VIP 👑</div>
       <div style="font-weight: bold; font-size: 13.5px; color: #555;">تقرير إقفال الوردية التفصيلي والرقابة على الخامات والخدمات</div>
       <div style="font-size: 11.5px; color: #777;">${ctx.branchName}</div>
     </div>

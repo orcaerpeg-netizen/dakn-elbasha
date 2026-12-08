@@ -1257,7 +1257,8 @@ export default function SpecialistChairPage() {
                     );
                     const isNewSkin = Boolean(
                       specialist?.branch?.code === "BR-NEWSKIN" ||
-                      specialist?.branch?.name?.includes("نيو سكين") ||
+                      specialist?.branch?.name?.includes("كير إن كيف") ||
+                      specialist?.branch?.name?.includes("Care in Cave") ||
                       currentUser?.branch?.code === "BR-NEWSKIN"
                     );
 

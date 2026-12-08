@@ -162,8 +162,8 @@ export default function CashierPosPage() {
     const isNewSkin =
       branchNameRaw.includes("Care") ||
       branchNameRaw.includes("كيف") ||
-      branchNameRaw.includes("Skin") ||
-      branchNameRaw.includes("سكين") ||
+      branchNameRaw.includes("كير إن كيف") ||
+      branchNameRaw.includes("Care in Cave") ||
       servicesStr.includes("ليزر") ||
       servicesStr.includes("بشرة") ||
       isNewSkinTheme;
@@ -173,6 +173,7 @@ export default function CashierPosPage() {
 
     // Strictly honor exact branch name without invented words like "الملكي"
     const cleanBranchName = (branchNameRaw || "فرع حدائق القبة")
+      .replace(/عيادات?\s*/g, "")
       .replace(/نيو سكين\s*\(?New Skin(?:\s*VIP)?\)?/gi, "كير إن كيف (Care in Cave VIP)")
       .replace(/\s*الملكي\s*/g, " ")
       .replace(/\s+/g, " ")
@@ -434,19 +435,21 @@ export default function CashierPosPage() {
     (b) => b.code === "BR-DAKN-MEN" || b.name?.includes("دقن") || b.name?.includes("رجالي")
   );
   const newSkinBranch = branches.find(
-    (b) => b.code === "BR-NEWSKIN" || b.name?.includes("نيو سكين") || b.name?.includes("Skin")
+    (b) => b.code === "BR-NEWSKIN" || b.name?.includes("كير إن كيف") || b.name?.includes("Care in Cave")
   );
 
   // Effective Active Branch ID: Strictly locked to user branch if staff/manager
   const activeBranchId = isOwnerOrGM ? selectedBranchId : (currentUser?.branchId || branches[0]?.id || "ALL");
 
-  // Visual Themes: New Skin (Clinic) vs Women's Spa (Hammam) vs Men's (Dakn)
+  // Visual Themes: Care in Cave vs Women's Spa (Hammam) vs Men's (Dakn)
   const isNewSkinTheme = Boolean(
-    currentUser?.branch?.name?.includes("نيو سكين") ||
+    currentUser?.branch?.name?.includes("كير إن كيف") ||
+    currentUser?.branch?.name?.includes("Care in Cave") ||
     currentUser?.branch?.code === "BR-NEWSKIN" ||
     currentUser?.username?.includes("skin") ||
     (newSkinBranch && activeBranchId === newSkinBranch.id) ||
-    (branches.find((b) => b.id === activeBranchId)?.name?.includes("نيو سكين")) ||
+    (branches.find((b) => b.id === activeBranchId)?.name?.includes("كير إن كيف")) ||
+    (branches.find((b) => b.id === activeBranchId)?.name?.includes("Care in Cave")) ||
     (branches.find((b) => b.id === activeBranchId)?.code === "BR-NEWSKIN")
   );
   const isWomenTheme = Boolean(
@@ -3911,7 +3914,7 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                       WAX_SWEET: "سويت وواكس حريمي 🍯",
                       NAILS: "أظافر وباديكير 💅",
                       MASSAGE: "مساج واستجمام 💆‍♀️",
-                      NEWSKIN_LASER: "ليزر نيو سكين ⚡",
+                      NEWSKIN_LASER: "ليزر كير إن كيف ⚡",
                       NEWSKIN_MICRO: "مايكروبليدينج 🌟",
                       NEWSKIN_DERMA: "ديرما وميزوثيرابي 🩺",
                       NEWSKIN_PEDICURE: "باديكير سبا إيطالي 🇮🇹",
@@ -4193,7 +4196,7 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                             </span>
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
                               {isNewSkinTheme
-                                ? "💎 عيادة نيو سكين VIP"
+                                ? "💎 مركز كير إن كيف VIP"
                                 : isWomenTheme
                                 ? "🌸 حمام وسبا الباشا"
                                 : "💈 صالون دقن الباشا (رجالي)"}
@@ -4218,7 +4221,7 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                             onChange={(e) => setAdmitServiceSearch(e.target.value)}
                             placeholder={
                               isNewSkinTheme
-                                ? "🔍 ابحث في خدمات عيادة نيو سكين (ليزر، ديرما، باديكير سبا، مايكرو)..."
+                                ? "🔍 ابحث في خدمات مركز كير إن كيف (ليزر، ديرما، باديكير سبا، مايكرو)..."
                                 : isWomenTheme
                                 ? "🔍 ابحث في خدمات حمام الباشا (حمام مغربي، دلكة، سيشوار، أظافر، مساج)..."
                                 : "🔍 ابحث في خدمات دقن الباشا (حلاقة شعر، لحية، تنظيف بشرة، معالجات، بكجات)..."

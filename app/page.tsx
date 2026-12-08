@@ -124,7 +124,7 @@ export default function HomePage() {
     (b) => b.code === "BR-HAMMAM-WOMEN" || b.name?.includes("حمام") || b.name?.includes("حريمي")
   );
   const newSkinBranch = branches.find(
-    (b) => b.code === "BR-NEWSKIN" || b.name?.includes("نيو سكين") || b.name?.includes("Skin")
+    (b) => b.code === "BR-NEWSKIN" || b.name?.includes("كير إن كيف") || b.name?.includes("Care in Cave")
   );
 
   // Switch Mode Handler (Clean & Permanent)
@@ -462,7 +462,7 @@ export default function HomePage() {
           } else if (chosenBranchParam === "newskin") {
             setActiveMode("NEWSKIN");
             const nB = dataB.branches.find(
-              (b: any) => b.code === "BR-NEWSKIN" || b.name?.includes("نيو سكين") || b.name?.includes("Skin")
+              (b: any) => b.code === "BR-NEWSKIN" || b.name?.includes("كير إن كيف") || b.name?.includes("Care in Cave")
             );
             if (nB) setSelectedBranchId(nB.id);
             setShowBranchGateway(false);
@@ -879,7 +879,7 @@ export default function HomePage() {
   // Categories list per mode
   const currentCategories = isNewSkin
     ? [
-        { id: "ALL", label: "جميع خدمات نيو سكين 💎" },
+        { id: "ALL", label: "جميع خدمات كير إن كيف 💎" },
         { id: "ROOM_SKIN", label: "🧖‍♀️ حجرة الاسكين (باديكير • ميكرو • ديرما)" },
         { id: "NEWSKIN_PEDICURE", label: "💅 باديكير سبا إيطالي" },
         { id: "NEWSKIN_MICRO", label: "✨ ميكرو ومايكروبليدينج" },
@@ -1188,12 +1188,12 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Card 3: عيادة كير إن كيف (Care in Cave VIP) */}
+              {/* Card 3: مركز كير إن كيف (Care in Cave VIP) */}
               <div
                 onClick={() => {
                   handleSwitchMode("NEWSKIN");
                   setShowBranchGateway(false);
-                  showToast("success", "أهلاً بكِ في عيادة كير إن كيف (Care in Cave VIP) 💎✨");
+                  showToast("success", "أهلاً بكِ في مركز كير إن كيف (Care in Cave VIP) 💎✨");
                 }}
                 className="group relative rounded-3xl overflow-hidden border-2 border-teal-500/30 hover:border-teal-400 bg-gradient-to-b from-[#081e28] to-black p-5 sm:p-6 cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:shadow-teal-500/20 flex flex-col justify-between"
               >
@@ -1202,12 +1202,12 @@ export default function HomePage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/careincave-logo.jpg"
-                    alt="شعار عيادة كير إن كيف Care in Cave"
+                    alt="شعار مركز كير إن كيف Care in Cave"
                     className="w-full h-full object-contain group-hover:scale-105 transition duration-500 rounded-xl"
                   />
                   <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/85 backdrop-blur-md px-3 py-1 rounded-full border border-teal-500/50 text-[11px] font-black text-teal-300 shadow-md">
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>عيادة وليزر VIP</span>
+                    <span>ليزر وبشرة VIP</span>
                   </div>
                 </div>
 
@@ -1230,7 +1230,7 @@ export default function HomePage() {
                     type="button"
                     className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-teal-500 via-cyan-500 to-sky-500 text-slate-950 font-black text-sm shadow-lg shadow-teal-500/20 group-hover:shadow-teal-500/40 transition flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <span>دخول عيادة Care in Cave VIP</span>
+                    <span>دخول مركز Care in Cave VIP</span>
                     <ChevronLeft className="w-4 h-4 rtl:rotate-0 ltr:rotate-180" />
                   </button>
                 </div>
@@ -1258,7 +1258,7 @@ export default function HomePage() {
             <div className="flex items-center gap-1.5">
               <h1 className={`text-sm sm:text-lg md:text-xl font-black ${themeAccentText} tracking-wide whitespace-nowrap`}>
                 {isNewSkin
-                  ? "عيادة كير إن كيف"
+                  ? "مركز كير إن كيف"
                   : isWomen
                   ? "حمام الباشا"
                   : "صالون دقن الباشا"}{" "}
@@ -1270,7 +1270,7 @@ export default function HomePage() {
             </div>
             <p className={`text-[9px] sm:text-xs ${themeSubText} font-mono font-bold tracking-widest uppercase hidden md:block`}>
               {isNewSkin
-                ? "CARE IN CAVE VIP • LASER & ADVANCED CLINIC"
+                ? "CARE IN CAVE VIP • LASER & SKINCARE CENTER"
                 : isWomen
                 ? "HAMMAM EL BASHA • ROYAL SPA & BRIDAL"
                 : "DAKN EL BASHA • ROYAL MEN EXPERIENCE"}
@@ -1411,7 +1411,7 @@ export default function HomePage() {
             }`}
             title="تبديل الصالون أو فتح البوابة"
           >
-            <span>{isNewSkin ? "💎 نيو سكين" : isWomen ? "👑 حريمي" : "🎩 رجالي"}</span>
+            <span>{isNewSkin ? "💎 كير إن كيف" : isWomen ? "👑 حريمي" : "🎩 رجالي"}</span>
             <RefreshCw className="w-3 h-3" />
           </button>
 
@@ -1450,7 +1450,7 @@ export default function HomePage() {
               className={`w-full flex items-center justify-center gap-2 p-3 rounded-2xl ${themeBorder} border bg-black/60 text-xs font-black text-white shadow-md cursor-pointer`}
             >
               <Crown className={`w-4 h-4 ${themeAccentText}`} />
-              <span>🏛️ صرح الباشا VIP • تغيير الصالون أو العيادة 🔄</span>
+              <span>🏛️ صرح الباشا VIP • تغيير الصالون أو المركز 🔄</span>
             </button>
           </div>
 
@@ -1595,7 +1595,7 @@ export default function HomePage() {
             </span>
             <span className={`text-xs sm:text-sm font-black ${themeAccentText}`}>
               {isNewSkin
-                ? "عيادة نيو سكين VIP (حجرة الاسكين & حجرة الليزر)"
+                ? "مركز كير إن كيف VIP (حجرة الاسكين & حجرة الليزر)"
                 : isWomen
                 ? "حمام الباشا (حريمي وصبايا وسبا VIP)"
                 : "صالون دقن الباشا (رجالي VIP)"}
@@ -1614,7 +1614,7 @@ export default function HomePage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={themeBrandLogo}
-              alt={isNewSkin ? "نيو سكين" : isWomen ? "حمام الباشا" : "دقن الباشا"}
+              alt={isNewSkin ? "كير إن كيف Care in Cave" : isWomen ? "حمام الباشا" : "دقن الباشا"}
               className="w-full h-full object-cover rounded-2xl"
             />
           </div>
@@ -1624,7 +1624,7 @@ export default function HomePage() {
             <div className={`inline-flex items-center gap-2 py-1 px-4 rounded-full ${isNewSkin ? "bg-teal-500/15 border-teal-400/40 text-teal-300" : isWomen ? "bg-rose-500/15 border-rose-400/40 text-rose-300" : "bg-amber-500/15 border-amber-400/40 text-amber-300"} border text-xs font-black shadow-lg`}>
               <span>
                 {isNewSkin
-                  ? "💎 CARE IN CAVE CLINIC • VIP LASER & ADVANCED SKINCARE 💎"
+                  ? "💎 CARE IN CAVE • VIP LASER & ADVANCED SKINCARE 💎"
                   : isWomen
                   ? "👑 HAMMAM EL BASHA • ROYAL SPA & BRIDAL CARE 🌸"
                   : "👑 DAKN EL BASHA • VIP MEN ROYAL EXPERIENCE 👑"}
@@ -1634,9 +1634,9 @@ export default function HomePage() {
             <h2 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white leading-tight">
               {isNewSkin ? (
                 <>
-                  جمال بشرتك بلمسة طبية ملكية ... <br className="hidden sm:inline" />
+                  جمال بشرتك بلمسة عناية ملكية ... <br className="hidden sm:inline" />
                   <span className="bg-gradient-to-r from-teal-300 via-cyan-400 to-sky-300 bg-clip-text text-transparent">
-                    عيادة كير إن كيف Care in Cave 💎
+                    مركز كير إن كيف Care in Cave 💎
                   </span>
                 </>
               ) : isWomen ? (
@@ -1657,7 +1657,7 @@ export default function HomePage() {
           <p className="text-xs sm:text-sm text-slate-300 font-medium max-w-xl mx-auto leading-relaxed">
             {isNewSkin ? (
               <>
-                عيادة التجميل والليزر المتقدمة بفرع{" "}
+                مركز التجميل والليزر المتقدم بفرع{" "}
                 <strong className="text-teal-400">حدائق القبة (73 شارع ترعة الجبل، أمام مستشفى سان بول)</strong> — حجرة الاسكين المتخصصة (باديكير سبا، ميكرو، ديرما) وحجرة أحدث أجهزة الليزر البارد.
               </>
             ) : isWomen ? (
@@ -2086,7 +2086,7 @@ export default function HomePage() {
               <div>
                 <h3 className="text-lg font-black text-white">
                   {isNewSkin
-                    ? "اختاري خدمات عيادة نيو سكين VIP (حجرة الاسكين أو حجرة الليزر)"
+                    ? "اختاري خدمات كير إن كيف Care in Cave (حجرة الاسكين أو حجرة الليزر)"
                     : isWomen
                     ? "اختاري خدمات السبا والعناية المطلوبة"
                     : "اختر الخدمات التجميلية والعناية المطلوبة"}
@@ -2772,10 +2772,10 @@ export default function HomePage() {
               </div>
               <div>
                 <h4 className={`text-base font-black ${themeAccentText}`}>
-                  مجموعة صالونات وعيادات الباشا VIP
+                  مجموعة صالونات وسبا ومراكز الباشا VIP
                 </h4>
                 <p className={`text-[10px] ${themeSubText} font-mono tracking-widest uppercase`}>
-                  DAKN • HAMMAM • NEW SKIN CLINIC
+                  DAKN • HAMMAM • CARE IN CAVE VIP
                 </p>
               </div>
             </div>
@@ -2784,7 +2784,7 @@ export default function HomePage() {
               المجموعة الرائدة في العناية الملكية والتجميل والليزر بالرجال والسيدات. نقدم أحدث صيحات قص وتدريج الشعر واللحية في{" "}
               <strong className="text-amber-400">صالون دقن الباشا</strong>، وأرقى خدمات الحمام المغربي والسبا والجاكوزي وتجهيز العرائس في{" "}
               <strong className="text-rose-400">حمام الباشا</strong>، وأحدث تقنيات الليزر والعناية المتقدمة بالبشرة والباديكير في{" "}
-              <strong className="text-teal-400">عيادة نيو سكين VIP</strong>.
+              <strong className="text-teal-400">مركز كير إن كيف (Care in Cave VIP)</strong>.
             </p>
 
             <div className={`flex items-center gap-2 text-xs font-mono font-bold ${themeAccentText}`}>
@@ -2814,9 +2814,9 @@ export default function HomePage() {
               <p className="font-mono text-rose-300 font-bold">هاتف وواتساب: 01556782015</p>
             </div>
 
-            {/* New Skin Clinic Branch */}
+            {/* Care in Cave Center Branch */}
             <div className="p-3 rounded-2xl bg-white/5 border border-teal-500/20 space-y-1">
-              <strong className="text-teal-300 block font-black">💎 عيادة نيو سكين New Skin (ليزر وعناية بالبشرة):</strong>
+              <strong className="text-teal-300 block font-black">💎 مركز كير إن كيف Care in Cave (ليزر وعناية بالبشرة):</strong>
               <p className="text-slate-300">73 شارع ترعة الجبل، أمام مستشفى سان بول، حدائق القبة، القاهرة</p>
               <p className="font-mono text-teal-300 font-bold">هاتف وواتساب: 01210103025</p>
             </div>

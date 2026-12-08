@@ -225,7 +225,7 @@ export default function PrinterDiagnosticsTool({
       ? "صالون دقن الباشا"
       : isWomen
       ? "حمام الباشا"
-      : "عيادات كير إن كيف (Care in Cave)";
+      : "مركز كير إن كيف (Care in Cave)";
 
     const subtitle = isMen
       ? "DAKN EL BASHA - THERMAL PRINTER TEST"
@@ -403,7 +403,7 @@ export default function PrinterDiagnosticsTool({
 
           <div class="divider"></div>
           <div class="footer">
-            منظومة إدارة صالونات وسبا وعيادات الباشا VIP 👑<br/>
+            منظومة إدارة صالونات وسبا ومراكز الباشا VIP 👑<br/>
             طابعة الفواتير تعمل بأعلى كفاءة وجاهزة للخدمة
           </div>
 
