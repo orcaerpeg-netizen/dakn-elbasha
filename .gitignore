@@ -28,6 +28,7 @@ yarn-error.log*
 *.db
 *.sqlite
 /prisma/production-seed.json
+/HAMMAMELBASHA-CREDENTIALS.md
 
 # vercel & netlify
 .vercel
