@@ -117,7 +117,7 @@ const WINGS: WingSpec[] = [
     logo: "/hammam-logo.jpg",
     heroImage: "/hammam-hero.jpg",
     heroImgPos: "object-[26%_center]",
-    secondaryImage: "/services/hammam/حمام العروسة الملكي.jpg",
+    secondaryImage: "/services/hammam/bath-royal-bride.jpg",
     imageAlt: {
       ar: "البهو الفعلي لحمام الباشا بإضاءة المشربية والرخام الملكي",
       en: "The physical marble and carved mashrabiya reception hall of Hammam El Basha",
@@ -227,7 +227,7 @@ const CURATED_GALLERY = [
     },
   },
   {
-    image: "/services/hammam/الحمام الملكي الامبراطوري.jpg",
+    image: "/services/hammam/bath-imperial-royal.jpg",
     house: { ar: "حمام الباشا", en: "Hammam El Basha" },
     title: { ar: "قباب البخار المعطرة وبتلات الورد الطائفي", en: "Steam Domes & Taif Rose Hydro-Baths" },
     body: {
@@ -810,9 +810,9 @@ export default function AlBashaShowcase() {
                       ? "newskin"
                       : "men";
                   const cleanImg = offer.image?.includes("ladies-jacuzzi")
-                    ? "/services/hammam/الحمام الملكي الامبراطوري.jpg"
+                    ? "/services/hammam/bath-imperial-royal.jpg"
                     : offer.image?.includes("ladies-bridal-spa")
-                    ? "/services/hammam/حمام العروسة الملكي.jpg"
+                    ? "/services/hammam/bath-royal-bride.jpg"
                     : offer.image;
 
                   return (
