@@ -10,8 +10,8 @@ export default function WaterDropletSplash() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    // Do not interrupt receipt QR scan view or replay repeatedly within the same browser session
-    if (pathname?.startsWith("/receipt")) return;
+    // Do not interrupt receipt QR scan or flagship editorial landing page
+    if (pathname === "/" || pathname?.startsWith("/receipt")) return;
     try {
       if (window.sessionStorage.getItem("basha_droplet_splash_seen") === "1") {
         return;

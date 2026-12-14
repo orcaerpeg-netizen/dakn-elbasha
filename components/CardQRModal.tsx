@@ -51,8 +51,8 @@ export default function CardQRModal({
         color: { dark: "#0a0a0e", light: "#ffffff" },
       }).then(setWebQr).catch(console.error);
 
-      // QR 2: Installable Mobile App / PWA Link (تطبيق مجموعة الباشا الملكي)
-      const appUrl = `${origin}/?source=basha_app_install`;
+      // QR 2: Direct Online Booking & Mobile App Link
+      const appUrl = `${origin}/booking?source=basha_app_install`;
       QRCode.toDataURL(appUrl, {
         width: 320,
         margin: 2,

@@ -16,6 +16,34 @@ body {
 }
 
 /* Custom Gold Gradients & Luxury Accents */
+.font-display-ar {
+  font-family: "Amiri", "Cairo", serif;
+}
+
+.font-display-en {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.maison-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(158, 115, 40, 0.35) 50%, transparent 100%);
+}
+
+@keyframes maisonReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.maison-hero-enter {
+  animation: maisonReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .gold-gradient-text {
   background: linear-gradient(135deg, #fff2b2 0%, #d4af37 50%, #aa771c 100%);
   -webkit-background-clip: text;
