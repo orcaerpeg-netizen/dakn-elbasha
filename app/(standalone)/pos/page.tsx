@@ -490,6 +490,54 @@ export default function CashierPosPage() {
   );
 
   const isFetchingRef = useRef<boolean>(false);
+  const settledTicketIdsRef = useRef<Set<string>>(new Set());
+  const pollEpochRef = useRef<number>(0);
+
+  // Dismiss / Clear duplicate or prior-day stale open ticket from the right queue
+  const handleDismissStaleTicket = async (t: any, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (!t?.id) return;
+    const isOld = (() => {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      return new Date(t.createdAt).getTime() < d.getTime();
+    })();
+    if (!isOwnerOrGM && !isOld) {
+      showToast("error", "حذف شيكات اليوم بدون تحصيل متاح للإدارة فقط أو عبر طلب إلغاء");
+      return;
+    }
+    try {
+      pollEpochRef.current += 1;
+      settledTicketIdsRef.current.add(t.id);
+      setTickets((prev) => prev.filter((x) => x.id !== t.id));
+      if (selectedTicket?.id === t.id) setSelectedTicket(null);
+
+      const res = await fetch("/api/tickets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: t.id,
+          action: "CLOSE_DUPLICATE_OR_STALE",
+          actorRole: currentUser?.role,
+          actorName: currentUser?.name,
+          reason: isOld ? "تصفية شيك من يوم سابق" : "إغلاق شيك مكرر/مطبوع من الإدارة",
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        showToast("success", `✅ تم إزالة الشيك #${t.ticketNumber} من القائمة بنجاح`);
+        fetchDynamicPosData(true);
+      } else {
+        settledTicketIdsRef.current.delete(t.id);
+        showToast("error", data.error || "تعذر إغلاق الشيك");
+        fetchDynamicPosData(true);
+      }
+    } catch {
+      settledTicketIdsRef.current.delete(t.id);
+      showToast("error", "تعذر الاتصال بالخادم");
+      fetchDynamicPosData(true);
+    }
+  };
 
   // 1. Static Data (Branches, Products, Settings, Services Catalog)
   const fetchStaticData = async () => {
@@ -529,12 +577,13 @@ export default function CashierPosPage() {
   };
 
   // 2. High-Speed Dynamic Polling (Only Active Tickets & Specialist Statuses)
-  const fetchDynamicPosData = async () => {
-    if (isFetchingRef.current) return;
+  const fetchDynamicPosData = async (force = false) => {
+    if (!force && isFetchingRef.current) return;
     // Pause polling if tab is hidden or modal is open to eliminate any UI lag or database lock
-    if (typeof document !== "undefined" && document.hidden) return;
-    if (showReceiptModal || showCloseShiftModal || showAdmitModal || showTreasuryModal || showAdvanceModal || showCancelRequestModal || showPrepayModal || showAddonModal || showTicketHistoryModal || showIncomingStockModal || showBranchWarehouseModal || showShiftReportPreviewModal) return;
+    if (!force && typeof document !== "undefined" && document.hidden) return;
+    if (!force && (showReceiptModal || showCloseShiftModal || showAdmitModal || showTreasuryModal || showAdvanceModal || showCancelRequestModal || showPrepayModal || showAddonModal || showTicketHistoryModal || showIncomingStockModal || showBranchWarehouseModal || showShiftReportPreviewModal)) return;
 
+    const myEpoch = pollEpochRef.current;
     try {
       isFetchingRef.current = true;
       const bq = activeBranchId || "ALL";
@@ -556,12 +605,24 @@ export default function CashierPosPage() {
         resTrf.json().catch(() => ({ success: false })),
       ]);
 
+      // Ignore stale in-flight polls if a ticket was settled/cancelled after this request started
+      if (myEpoch !== pollEpochRef.current) {
+        return;
+      }
+
       if (dataT.success && dataT.tickets) {
-        setTickets(dataT.tickets);
-        // If a ticket is currently selected, update only if changed
+        const activeFiltered = (dataT.tickets as any[]).filter(
+          (t: any) =>
+            (t.status === "WAITING" || t.status === "IN_CHAIR" || t.status === "READY_FOR_CASHIER") &&
+            !settledTicketIdsRef.current.has(t.id)
+        );
+        setTickets(activeFiltered);
+        // If a ticket is currently selected, update only if still active
         if (selectedTicket) {
-          const fresh = dataT.tickets.find((t: any) => t.id === selectedTicket.id);
-          if (fresh && (fresh.status !== selectedTicket.status || fresh.servicesTotal !== selectedTicket.servicesTotal)) {
+          const fresh = activeFiltered.find((t: any) => t.id === selectedTicket.id);
+          if (!fresh) {
+            setSelectedTicket(null);
+          } else if (fresh.status !== selectedTicket.status || fresh.servicesTotal !== selectedTicket.servicesTotal) {
             setSelectedTicket(fresh);
           }
         }
@@ -1252,11 +1313,13 @@ export default function CashierPosPage() {
 
   // Settle & Print Receipt
   const handleSettleAndPrint = async () => {
-    if (!selectedTicket) return;
+    if (!selectedTicket || settlingTicket) return;
 
     try {
       setSettlingTicket(true);
       const settledId = selectedTicket.id;
+      pollEpochRef.current += 1;
+
       const res = await fetch("/api/tickets", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -1275,12 +1338,14 @@ export default function CashierPosPage() {
 
       const data = await res.json();
       if (data.success && data.ticket) {
+        pollEpochRef.current += 1;
+        settledTicketIdsRef.current.add(settledId);
         setLastPrintedTicket(data.ticket);
         setTickets((prev) => prev.filter((t) => t.id !== settledId));
         setSelectedTicket(null);
         setShowReceiptModal(true);
-        // Trigger lightweight dynamic refresh in background without blocking print
-        fetchDynamicPosData();
+        showToast("success", `✅ تم تحصيل وإغلاق الشيك #${data.ticket.ticketNumber} وإزالته من القائمة بنجاح!`);
+        fetchDynamicPosData(true);
 
         // Trigger thermal print via isolated hidden iframe (zero popup delay!)
         setTimeout(() => {
@@ -1715,6 +1780,7 @@ export default function CashierPosPage() {
     printHtmlViaHiddenFrame(receiptHtml, () => {
       if (autoCloseReceiptModal && !options?.onlyDept) {
         setShowReceiptModal(false);
+        fetchDynamicPosData(true);
         showToast(
           "success",
           deptSlipsToRender.length > 0
@@ -2877,8 +2943,28 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
         {/* LEFT / MAIN COLUMN: ACTIVE CHAIRS & TICKETS (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
           {(() => {
-            const waitingTickets = tickets.filter((t) => t.status === "WAITING");
-            const chairTickets = tickets.filter((t) => t.status !== "WAITING");
+            const startOfTodayMs = (() => {
+              const d = new Date();
+              d.setHours(0, 0, 0, 0);
+              return d.getTime();
+            })();
+            const waitingTickets = tickets.filter((t) => t.status === "WAITING" && !settledTicketIdsRef.current.has(t.id));
+            const activeChairPool = tickets
+              .filter(
+                (t) =>
+                  (t.status === "IN_CHAIR" || t.status === "READY_FOR_CASHIER") &&
+                  !settledTicketIdsRef.current.has(t.id)
+              )
+              .sort((a, b) => {
+                if (a.status !== b.status) return a.status === "READY_FOR_CASHIER" ? -1 : 1;
+                return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+              });
+            const chairTickets = activeChairPool.filter(
+              (t) => new Date(t.createdAt).getTime() >= startOfTodayMs
+            );
+            const stalePriorDayTickets = activeChairPool.filter(
+              (t) => new Date(t.createdAt).getTime() < startOfTodayMs
+            );
 
             return (
               <>
@@ -3157,17 +3243,78 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                               )}
                             </div>
 
-                            <div className="flex items-center justify-between border-t border-white/5 pt-2 text-xs">
+                            <div className="flex items-center justify-between border-t border-white/5 pt-2 text-xs gap-2">
                               <span className="text-slate-400">
                                 {isDirectRetail ? "مبيعات مباشرة" : `${servCount} خدمات مسجلة`}
+                                {" • "}
+                                <span className="font-mono text-[10px] text-slate-400">
+                                  {new Date(t.createdAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}
+                                </span>
                               </span>
-                              <span className="font-mono text-base font-black text-amber-400">
-                                {t.finalAmount} ج.م
-                              </span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {isOwnerOrGM && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleDismissStaleTicket(t, e)}
+                                    className="py-1 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/35 text-rose-300 text-[10px] font-black cursor-pointer"
+                                    title="إغلاق وإزالة شيك مكرر أو منتهي بواسطة الإدارة"
+                                  >
+                                    إزالة 🗑️
+                                  </button>
+                                )}
+                                <span className="font-mono text-base font-black text-amber-400">
+                                  {t.finalAmount} ج.م
+                                </span>
+                              </div>
                             </div>
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {stalePriorDayTickets.length > 0 && (
+                    <div className="p-3.5 rounded-2xl bg-amber-950/30 border border-amber-500/35 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-black text-amber-300">
+                          📅 شيكات مفتوحة متبقية من أيام سابقة ({stalePriorDayTickets.length})
+                        </span>
+                        <span className="text-[10px] text-slate-300">
+                          يمكنك تحصيلها بالضغط عليها أو إزالتها إذا كانت محصلة مسبقاً
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {stalePriorDayTickets.map((st) => (
+                          <div
+                            key={`stale-${st.id}`}
+                            onClick={() => handleSelectTicket(st)}
+                            className={`p-2.5 rounded-xl border cursor-pointer flex items-center justify-between gap-2 text-xs transition ${
+                              selectedTicket?.id === st.id
+                                ? "bg-amber-500/20 border-amber-400"
+                                : "bg-black/45 border-white/10 hover:border-amber-500/40"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="font-mono font-black text-amber-300">
+                                #{st.ticketNumber} • {st.finalAmount} ج
+                              </div>
+                              <div className="text-[11px] text-slate-300 truncate">
+                                {st.customerName} • {st.specialist?.name || "كاشير"}
+                              </div>
+                              <div className="text-[10px] text-slate-500 font-mono">
+                                {new Date(st.createdAt).toLocaleDateString("ar-EG")}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => handleDismissStaleTicket(st, e)}
+                              className="py-1 px-2.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 font-black text-[10px] shrink-0 cursor-pointer"
+                            >
+                              إغلاق وإزالة ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -4718,7 +4865,10 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                   </div>
                   <button
                     type="button"
-                    onClick={() => setShowReceiptModal(false)}
+                    onClick={() => {
+                      setShowReceiptModal(false);
+                      fetchDynamicPosData(true);
+                    }}
                     className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm cursor-pointer"
                   >
                     ✕

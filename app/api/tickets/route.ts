@@ -378,13 +378,29 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: true, ticket: updated });
     }
 
-    // 0.1 CANCEL WAITING TICKET (Customer left or cancelled)
-    if (action === "CANCEL_WAITING" || action === "CANCEL_TICKET") {
+    // 0.1 CANCEL WAITING TICKET OR DISMISS DUPLICATE/STALE OPEN TICKET
+    if (action === "CANCEL_WAITING" || action === "CANCEL_TICKET" || action === "CLOSE_DUPLICATE_OR_STALE") {
+      if (action === "CLOSE_DUPLICATE_OR_STALE") {
+        const actorRole = String(body.actorRole || "");
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        const isOldTicket = new Date(ticket.createdAt).getTime() < startOfToday.getTime();
+        const isMgmt = BIG_FOUR_ROLES.has(actorRole);
+        if (!isMgmt && !isOldTicket) {
+          return NextResponse.json(
+            { success: false, error: "إغلاق شيك اليوم بدون تحصيل متاح فقط للإدارة (أحمد بيبو / مدام شيماء / المدير العام / المالك)" },
+            { status: 403 }
+          );
+        }
+      }
+
+      const actorStamp = body.actorName ? ` — [${body.reason || "إغلاق وإزالة من القائمة"}: ${body.actorName}]` : "";
       const updated = await prisma.ticket.update({
         where: { id: ticketId },
         data: {
           status: "CANCELLED",
           endTime: new Date(),
+          ...(actorStamp ? { notes: `${ticket.notes || ""}${actorStamp}`.trim() } : {}),
         },
       });
 
@@ -624,6 +640,21 @@ export async function PATCH(req: Request) {
 
     // 5. SETTLE CASHIER (Cashier takes payment, prints thermal receipt)
     if (action === "SETTLE_CASHIER") {
+      // Idempotency guard: if already settled, return current completed ticket without double-charging
+      if (ticket.status === "COMPLETED") {
+        const already = await prisma.ticket.findUnique({
+          where: { id: ticketId },
+          include: {
+            specialist: {
+              select: { id: true, name: true, photo: true, chairNumber: true, status: true, commissionRate: true },
+            },
+            branch: { select: { id: true, name: true, code: true, address: true, phone: true } },
+            customer: { select: { id: true, name: true, phone: true } },
+          },
+        });
+        return NextResponse.json({ success: true, alreadyCompleted: true, ticket: already || ticket });
+      }
+
       const { paymentMethod, discount, tipAmount, cashierName, notes, customerName, customerPhone, specialistId } = body;
       const discountNum = Number(discount || 0);
       const tipNum = Number(tipAmount || 0);
