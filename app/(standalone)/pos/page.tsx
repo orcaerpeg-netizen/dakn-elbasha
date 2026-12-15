@@ -47,6 +47,7 @@ import {
   Truck,
   Star,
   Archive,
+  Calendar,
 } from "lucide-react";
 import QRCode from "qrcode";
 import { generateCode128Svg } from "@/lib/barcode-svg";
@@ -58,6 +59,7 @@ import ShiftDetailedReportModal, { buildShiftDetailedHtmlReport } from "@/compon
 import TicketManagePanel from "@/components/TicketManagePanel";
 import HammamPrepayModal from "@/components/HammamPrepayModal";
 import HammamAddonModal from "@/components/HammamAddonModal";
+import AdminNewBookingModal from "@/components/AdminNewBookingModal";
 
 export default function CashierPosPage() {
   const router = useRouter();
@@ -78,6 +80,7 @@ export default function CashierPosPage() {
   const [showAddonModal, setShowAddonModal] = useState<boolean>(false);
   const [addonInitialParent, setAddonInitialParent] = useState<any>(null);
   const [showTicketHistoryModal, setShowTicketHistoryModal] = useState<boolean>(false);
+  const [showPosBookingModal, setShowPosBookingModal] = useState<boolean>(false);
   const [bookingsList, setBookingsList] = useState<any[]>([]);
   const [prepaidReadyTickets, setPrepaidReadyTickets] = useState<any[]>([]);
   const [prepaidTodayTickets, setPrepaidTodayTickets] = useState<any[]>([]);
@@ -372,7 +375,12 @@ export default function CashierPosPage() {
         return;
       }
       setCurrentUser(user);
-      if (user.branchId) setSelectedBranchId(user.branchId);
+      if (user.branchId) {
+        setSelectedBranchId(user.branchId);
+      } else if (typeof window !== "undefined") {
+        const qp = new URLSearchParams(window.location.search).get("branchId");
+        if (qp && qp !== "ALL") setSelectedBranchId(qp);
+      }
       checkAttendanceStatus(user.id);
     } catch {
       router.push("/login");
@@ -440,6 +448,10 @@ export default function CashierPosPage() {
 
   // Effective Active Branch ID: Strictly locked to user branch if staff/manager
   const activeBranchId = isOwnerOrGM ? selectedBranchId : (currentUser?.branchId || branches[0]?.id || "ALL");
+  const concreteBranchId =
+    activeBranchId && activeBranchId !== "ALL"
+      ? activeBranchId
+      : (currentUser?.branchId || branches[0]?.id || "");
 
   // Visual Themes: Care in Cave vs Women's Spa (Hammam) vs Men's (Dakn)
   const isNewSkinTheme = Boolean(
@@ -672,7 +684,7 @@ export default function CashierPosPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           specialistId: targetSpecId,
-          branchId: chosenSpec?.branchId || (selectedBranchId !== "ALL" ? selectedBranchId : branches[0]?.id),
+          branchId: chosenSpec?.branchId || concreteBranchId,
           customerName: resolvedName,
           customerPhone: admitCustomerPhone.trim() || null,
           status: finalMode,
@@ -1198,7 +1210,7 @@ export default function CashierPosPage() {
 
   // Open Quick Direct Retail Ticket (Walk-in Customer Buying Retail — Cashier Only, No Specialist Commission)
   const handleCreateQuickRetailTicket = async () => {
-    if (!activeBranchId || creatingQuickRetail) return;
+    if (!concreteBranchId || creatingQuickRetail) return;
     try {
       setCreatingQuickRetail(true);
       const res = await fetch("/api/tickets", {
@@ -1207,7 +1219,7 @@ export default function CashierPosPage() {
         body: JSON.stringify({
           isDirectRetail: true,
           specialistId: null,
-          branchId: activeBranchId,
+          branchId: concreteBranchId,
           customerName: "عميل شراء مباشر 🛍️",
           status: "READY_FOR_CASHIER",
           initialServices: [],
@@ -2448,22 +2460,44 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
 
             <div className="flex flex-wrap items-center gap-2">
               {isOwnerOrGM ? (
-                <select
-                  value={activeBranchId}
-                  onChange={(e) => setSelectedBranchId(e.target.value)}
-                  className={`py-1.5 px-3 rounded-xl bg-[#181822] border text-xs font-bold focus:outline-none transition whitespace-nowrap ${
-                    isWomenTheme
-                      ? "border-rose-500/40 text-rose-300 focus:border-rose-400"
-                      : "border-amber-500/30 text-amber-300 focus:border-amber-400"
-                  }`}
-                >
-                  <option value="ALL">جميع الفروع (المركزية)</option>
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <select
+                    value={activeBranchId}
+                    onChange={(e) => setSelectedBranchId(e.target.value)}
+                    className={`py-1.5 px-3 rounded-xl bg-[#181822] border text-xs font-bold focus:outline-none transition whitespace-nowrap ${
+                      isWomenTheme
+                        ? "border-rose-500/40 text-rose-300 focus:border-rose-400"
+                        : "border-amber-500/30 text-amber-300 focus:border-amber-400"
+                    }`}
+                  >
+                    <option value="ALL">جميع الفروع (المركزية)</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="hidden xl:flex items-center gap-1 bg-black/50 p-1 rounded-xl border border-white/10">
+                    {branches.map((b) => {
+                      const active = activeBranchId === b.id;
+                      const shortName = b.code === "BR-HAMMAM-WOMEN" ? "حمام الباشا" : b.code === "BR-NEWSKIN" ? "كير إن كيف" : "دقن الباشا";
+                      return (
+                        <button
+                          key={`pos-br-pill-${b.id}`}
+                          type="button"
+                          onClick={() => setSelectedBranchId(b.id)}
+                          className={`py-1 px-2.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                            active
+                              ? "bg-amber-500 text-slate-950 shadow"
+                              : "text-slate-300 hover:bg-white/10"
+                          }`}
+                        >
+                          {shortName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               ) : (
                 <div
                   className={`py-1.5 px-3 rounded-xl border text-xs font-black flex items-center gap-1.5 shadow-md whitespace-nowrap ${
@@ -2512,7 +2546,7 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
               onClick={() => {
                 setAdmitCustomerName("");
                 setAdmitCustomerPhone("");
-                setAdmitSpecialistId(filteredSpecialists[0]?.id || "");
+                setAdmitSpecialistId(filteredSpecialists[0]?.id || "FIRST_AVAILABLE");
                 setShowAdmitModal(true);
               }}
               className={`py-1.5 px-3.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-md whitespace-nowrap shrink-0 cursor-pointer ${
@@ -2523,6 +2557,16 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{isWomenTheme ? "إجلاس عميلة 🧖‍♀️" : "إجلاس زبون 💺"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowPosBookingModal(true)}
+              className="py-1.5 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-black transition flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              title="حجز موعد قادم لعميل من شاشة الكاشير"
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>حجز موعد لعميل 📅</span>
             </button>
 
             <button
@@ -3710,7 +3754,7 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
               </button>
             </div>
 
-            <form onSubmit={handleAdmitCustomerToChair} className="overflow-y-auto pr-1 flex-1 text-xs">
+            <form onSubmit={handleAdmitCustomerToChair} noValidate className="overflow-y-auto pr-1 flex-1 text-xs">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 {/* ──────────────────────────────────────────
                     RIGHT COLUMN: CUSTOMER & CHAIR DETAILS (4 COLS)
@@ -3746,7 +3790,6 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
                   <div>
                     <label className="text-slate-300 font-bold block mb-1">تفضيل الكابتن والكرسي:</label>
                     <select
-                      required
                       value={admitSpecialistId}
                       onChange={(e) => {
                         setAdmitSpecialistId(e.target.value);
@@ -5683,7 +5726,7 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
          ───────────────────────────────────────────────────────────── */}
       {posToast && (
         <div
-          className="fixed top-6 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] sm:w-auto animate-fade-in font-sans no-print"
+          className="fixed top-6 left-1/2 -translate-x-1/2 z-[200] max-w-md w-[92%] sm:w-auto animate-fade-in font-sans no-print"
           dir="rtl"
         >
           <div
@@ -5722,7 +5765,7 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
       <HammamPrepayModal
         isOpen={showPrepayModal}
         onClose={() => setShowPrepayModal(false)}
-        branchId={activeBranchId}
+        branchId={concreteBranchId}
         specialists={filteredSpecialists}
         services={servicesCatalog}
         bookings={bookingsList}
@@ -5730,6 +5773,25 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
           showToast("success", `تم تجهيز شيك الدفع المسبق #${t.ticketNumber} — يمكنك استلام المبلغ وطباعة الشيك الآن 💳`);
           setTickets((prev) => [t, ...prev]);
           handleSelectTicket(t);
+        }}
+        onError={(msg) => showToast("error", msg)}
+      />
+
+      <AdminNewBookingModal
+        isOpen={showPosBookingModal}
+        onClose={() => setShowPosBookingModal(false)}
+        currentUser={currentUser}
+        branches={branches}
+        specialists={specialists}
+        services={servicesCatalog}
+        offers={[]}
+        defaultBranchId={concreteBranchId}
+        onSuccess={(bk) => {
+          showToast(
+            "success",
+            `تم تسجيل الحجز #${bk.bookingNumber} في ${bk.branch?.name || "الفرع"} بنجاح ✅`
+          );
+          fetchDynamicPosData();
         }}
         onError={(msg) => showToast("error", msg)}
       />

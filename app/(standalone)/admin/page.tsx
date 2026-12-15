@@ -224,6 +224,8 @@ export default function AdminPage() {
   const [approvalNotesMap, setApprovalNotesMap] = useState<Record<string, string>>({});
   const [reviewingApprovalId, setReviewingApprovalId] = useState<string | null>(null);
   const prevPendingApprovalsRef = useRef<number>(-1);
+  const [liveReceiptAlerts, setLiveReceiptAlerts] = useState<any[]>([]);
+  const seenCompletedTicketIdsRef = useRef<Set<string> | null>(null);
   const [editingBranchCodeId, setEditingBranchCodeId] = useState<string | null>(null);
   const [editingBranchCodeVal, setEditingBranchCodeVal] = useState<string>("");
 
@@ -691,7 +693,47 @@ export default function AdminPage() {
       if (dataP.success && dataP.products) setProducts(dataP.products);
       if (dataCust.success && dataCust.customers) setCustomers(dataCust.customers);
       if (dataU.success && dataU.users) setUsers(dataU.users);
-      if (dataT.success && dataT.tickets) setTickets(dataT.tickets);
+      if (dataT.success && dataT.tickets) {
+        setTickets(dataT.tickets);
+        const completedList = (dataT.tickets as any[]).filter((t: any) => t.status === "COMPLETED");
+        if (seenCompletedTicketIdsRef.current === null) {
+          seenCompletedTicketIdsRef.current = new Set(completedList.map((t: any) => t.id));
+        } else {
+          const newlySettled = completedList.filter((t: any) => {
+            if (seenCompletedTicketIdsRef.current!.has(t.id)) return false;
+            if (!canSwitchBranches && currentUser?.branchId && t.branchId !== currentUser.branchId) {
+              return false;
+            }
+            return true;
+          });
+          if (newlySettled.length > 0) {
+            newlySettled.forEach((t: any) => seenCompletedTicketIdsRef.current!.add(t.id));
+            setLiveReceiptAlerts((prev) => {
+              const existingIds = new Set(prev.map((x) => x.id));
+              const additions = newlySettled
+                .filter((x: any) => !existingIds.has(x.id))
+                .map((t: any) => ({
+                  id: t.id,
+                  ticketNumber: t.ticketNumber,
+                  branchName: t.branch?.name || "الفرع",
+                  customerName: t.customerName || "عميل VIP",
+                  specialistName: t.specialist?.name || "مباشر كاشير",
+                  cashierName: t.cashierName || "كاشير الفرع",
+                  finalAmount: Number(t.finalAmount || 0),
+                  paymentMethod: t.paymentMethod || "CASH",
+                  receivedAt: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
+                }));
+              return [...additions, ...prev].slice(0, 15);
+            });
+            playWatchdogChime();
+            const firstR = newlySettled[0];
+            showToast(
+              "success",
+              `🧾 ريسيت جديد #${firstR.ticketNumber} (${firstR.branch?.name || "الفرع"}) — ${firstR.finalAmount || 0} ج.م • كاشير: ${firstR.cashierName || "الفرع"}`
+            );
+          }
+        }
+      }
       if (dataL.success && dataL.ledgers) {
         setLedgers(dataL.ledgers);
         if (dataL.statement) {
@@ -801,7 +843,7 @@ export default function AdminPage() {
       const interval = setInterval(() => {
         if (typeof document !== "undefined" && document.hidden) return;
         loadAllData();
-      }, 12000);
+      }, 8000);
       const onVis = () => {
         if (typeof document !== "undefined" && !document.hidden) {
           loadAllData();
@@ -2246,7 +2288,7 @@ export default function AdminPage() {
 
   return (
     <div
-      className={`min-h-screen text-slate-100 flex flex-col font-sans transition-colors duration-500 relative overflow-hidden ${
+      className={`min-h-screen overflow-x-clip text-slate-100 flex flex-col font-sans transition-colors duration-500 relative ${
         isWomenTheme
           ? "bg-[#0c040a] selection:bg-rose-500 selection:text-white"
           : "bg-[#07070b] selection:bg-amber-500 selection:text-black"
@@ -2583,6 +2625,67 @@ export default function AdminPage() {
         )}
 
       {/* ─────────────────────────────────────────────────────────────
+          1.85 LIVE INSTANT RECEIPT NOTIFICATIONS STRIP (MGMT: AHMED BIBO, SHIMAA, GM, OWNER)
+         ───────────────────────────────────────────────────────────── */}
+      {liveReceiptAlerts.length > 0 && (
+        <div className="bg-gradient-to-r from-emerald-950/95 via-[#071f17] to-emerald-950/95 text-white px-4 py-2.5 z-40 border-b-2 border-emerald-400 shadow-2xl space-y-2 text-xs">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2 font-black text-emerald-300">
+              <Receipt className="w-4 h-4 animate-bounce shrink-0" />
+              <span>
+                🔔 إشعار لحظي للإدارة: صدور {liveReceiptAlerts.length} ريسيت / فاتورة كاشير جديدة
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLiveReceiptAlerts([])}
+              className="py-1 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 font-bold text-[11px] cursor-pointer"
+            >
+              تحديد الكل كمقروء ✓
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            {liveReceiptAlerts.slice(0, 6).map((rc) => (
+              <div
+                key={`live-rc-${rc.id}`}
+                className="p-2.5 rounded-2xl bg-black/55 border border-emerald-500/40 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-mono font-black text-emerald-300">#{rc.ticketNumber}</span>
+                    <span className="text-[10px] text-amber-300 font-black truncate">{rc.branchName}</span>
+                    <span className="text-[10px] text-slate-400 font-mono">{rc.receivedAt}</span>
+                  </div>
+                  <div className="text-[11px] text-slate-200 truncate">
+                    {rc.customerName} • {rc.specialistName} • الكاشير: <strong className="text-sky-300">{rc.cashierName}</strong>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="font-mono font-black text-emerald-400 text-xs">{rc.finalAmount} ج</span>
+                  <Link
+                    href={`/receipt?ticket=${encodeURIComponent(rc.ticketNumber)}`}
+                    target="_blank"
+                    className="py-1 px-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px]"
+                    title="معاينة تفاصيل الريسيت"
+                  >
+                    عرض 🧾
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setLiveReceiptAlerts((prev) => prev.filter((x) => x.id !== rc.id))}
+                    className="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-400 cursor-pointer"
+                    title="إخفاء"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ─────────────────────────────────────────────────────────────
           2. TOP HEADER
          ───────────────────────────────────────────────────────────── */}
       <header
@@ -2711,16 +2814,16 @@ export default function AdminPage() {
             </button>
           )}
 
-          {/* POS Shortcut */}
+          {/* POS Shortcut (Visible on both Mobile & Desktop; carries selected branch for immediate switch) */}
           <Link
-            href="/pos"
-            className={`py-1.5 px-3 rounded-xl font-black text-xs transition hidden sm:inline shadow-md ${
+            href={activeBranchId && activeBranchId !== "ALL" ? `/pos?branchId=${encodeURIComponent(activeBranchId)}` : "/pos"}
+            className={`py-1.5 px-3 rounded-xl font-black text-xs transition inline-flex items-center gap-1.5 shadow-md whitespace-nowrap shrink-0 ${
               isWomenTheme
                 ? "bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-400 hover:to-pink-400 text-white shadow-rose-500/20"
                 : "bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20"
             }`}
           >
-            نقطة البيع POS 💰
+            <span>نقطة البيع POS 💰</span>
           </Link>
 
           {/* Quick Printer Diagnostics Button */}
@@ -8225,7 +8328,7 @@ export default function AdminPage() {
          ───────────────────────────────────────────────────────────── */}
       {adminToast && (
         <div
-          className="fixed top-6 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] sm:w-auto animate-fade-in font-sans"
+          className="fixed top-6 left-1/2 -translate-x-1/2 z-[200] max-w-md w-[92%] sm:w-auto animate-fade-in font-sans"
           dir="rtl"
         >
           <div

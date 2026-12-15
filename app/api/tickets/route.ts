@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sendPushNotifications } from "@/lib/push";
 import {
   adjustRetailInventoryDelta,
   performTicketEdit,
@@ -113,7 +114,7 @@ export async function GET(req: Request) {
 
     const tickets = await prisma.ticket.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
       include: {
         specialist: {
           select: { id: true, name: true, photo: true, chairNumber: true, status: true, commissionRate: true },
@@ -822,6 +823,19 @@ export async function PATCH(req: Request) {
       } catch (matErr) {
         console.error("Auto material consumption error:", matErr);
       }
+
+      try {
+        await sendPushNotifications(
+          { roles: ["owner", "general_manager", "operations_manager", "manager"] },
+          {
+            title: `🧾 ريسيت جديد #${updated.ticketNumber} (${updated.branch?.name || "الفرع"})`,
+            body: `المبلغ: ${updated.finalAmount} ج.م (${updated.paymentMethod || "CASH"}) • العميل: ${updated.customerName} • المختص: ${updated.specialist?.name || "كاشير"} • الكاشير: ${updated.cashierName || "كاشير"}`,
+            url: `/receipt?ticket=${encodeURIComponent(updated.ticketNumber)}`,
+            tag: `basha-receipt-${updated.id}`,
+            requireInteraction: false,
+          }
+        );
+      } catch {}
 
       return NextResponse.json({ success: true, ticket: updated });
     }

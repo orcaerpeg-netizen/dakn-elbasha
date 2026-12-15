@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Calendar, CheckCircle2, Plus, Sparkles, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Calendar, CheckCircle2, Plus, Sparkles, X } from "lucide-react";
 
 const TIME_SLOTS = [
   "12:00 PM", "12:30 PM", "01:00 PM", "01:30 PM", "02:00 PM", "02:30 PM",
@@ -65,6 +65,23 @@ export default function AdminNewBookingModal({
   const [notes, setNotes] = useState("");
   const [selectedServices, setSelectedServices] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) {
+      setModalError("");
+      return;
+    }
+    const resolved =
+      defaultBranchId && defaultBranchId !== "ALL"
+        ? defaultBranchId
+        : currentUser?.branchId || branches[0]?.id || "";
+    if (resolved && (!branchId || !branches.some((b) => b.id === branchId))) {
+      setBranchId(resolved);
+    } else if (!branchId && branches[0]?.id) {
+      setBranchId(branches[0].id);
+    }
+  }, [isOpen, defaultBranchId, currentUser?.branchId, branches, branchId]);
 
   const selectedBranch = branches.find((b) => b.id === branchId);
   const isWomen = Boolean(selectedBranch?.name?.includes("حمام") || selectedBranch?.name?.includes("حريمي"));
@@ -133,11 +150,16 @@ export default function AdminNewBookingModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError("");
+    const activeBranch = branchId || branches[0]?.id || "";
+
     if (bookingMode === "CROSS_BRANCH") {
       const activeLegs = crossLegs.filter((l) => l.enabled);
       const offer = crossOffers.find((o) => o.id === selectedOfferId);
       if (!offer || !customerPhone.trim() || activeLegs.length === 0) {
-        onError("يرجى اختيار الباكدج المشترك وإدخال هاتف العميل وتحديد الفروع المطلوبة");
+        const msg = "يرجى اختيار الباكدج المشترك وإدخال هاتف العميل وتحديد الفروع المطلوبة";
+        setModalError(msg);
+        onError(msg);
         return;
       }
       try {
@@ -165,21 +187,35 @@ export default function AdminNewBookingModal({
           setCustomerName("");
           setCustomerPhone("");
           setNotes("");
+          setModalError("");
           setBookingMode("SINGLE");
           onClose();
         } else {
-          onError(data.error || "فشل تسجيل الحجز المشترك");
+          const msg = data.error || "فشل تسجيل الحجز المشترك";
+          setModalError(msg);
+          onError(msg);
         }
       } catch {
-        onError("تعذر الاتصال بالخادم");
+        const msg = "تعذر الاتصال بالخادم";
+        setModalError(msg);
+        onError(msg);
       } finally {
         setSubmitting(false);
       }
       return;
     }
 
-    if (!branchId || !customerPhone.trim()) {
-      onError("يرجى اختيار الفرع وإدخال رقم هاتف العميل");
+    if (!activeBranch) {
+      const msg = "يرجى اختيار الفرع المطلوب أولاً";
+      setModalError(msg);
+      onError(msg);
+      return;
+    }
+
+    if (!customerPhone.trim()) {
+      const msg = "يرجى إدخال رقم هاتف العميل";
+      setModalError(msg);
+      onError(msg);
       return;
     }
 
@@ -189,7 +225,7 @@ export default function AdminNewBookingModal({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          branchId,
+          branchId: activeBranch,
           customerName: customerName.trim() || undefined,
           customerPhone: customerPhone.trim(),
           specialistId: specialistId || null,
@@ -210,12 +246,17 @@ export default function AdminNewBookingModal({
         setCustomerPhone("");
         setSelectedServices([]);
         setNotes("");
+        setModalError("");
         onClose();
       } else {
-        onError(data.error || "فشل تسجيل الحجز");
+        const msg = data.error || "فشل تسجيل الحجز";
+        setModalError(msg);
+        onError(msg);
       }
     } catch {
-      onError("تعذر الاتصال بالخادم");
+      const msg = "تعذر الاتصال بالخادم";
+      setModalError(msg);
+      onError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -249,7 +290,7 @@ export default function AdminNewBookingModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="overflow-y-auto pr-1 space-y-3.5 text-xs flex-1">
+        <form onSubmit={handleSubmit} noValidate className="overflow-y-auto pr-1 space-y-3.5 text-xs flex-1">
           {crossOffers.length > 0 && (
             <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-black/60 border border-white/10">
               <button
@@ -518,6 +559,13 @@ export default function AdminNewBookingModal({
               className="w-full py-2 px-3 rounded-xl bg-black/60 border border-white/15 text-white"
             />
           </div>
+
+          {modalError && (
+            <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/45 text-rose-200 text-xs font-bold flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{modalError}</span>
+            </div>
+          )}
 
           <button
             type="submit"

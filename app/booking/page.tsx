@@ -166,6 +166,16 @@ export default function HomePage() {
     }
   };
 
+  const getNextWorkingDate = (fromDateStr?: string) => {
+    const base = fromDateStr ? new Date(fromDateStr + "T12:00:00Z") : new Date();
+    for (let offset = 1; offset <= 7; offset++) {
+      const candidate = new Date(base.getTime() + offset * 86400000);
+      const iso = candidate.toISOString().split("T")[0];
+      if (!checkIsDayOff(iso)) return iso;
+    }
+    return new Date(base.getTime() + 86400000).toISOString().split("T")[0];
+  };
+
   // Audio Chime
   const playCustomerReminderChime = () => {
     try {
@@ -714,7 +724,7 @@ export default function HomePage() {
       return;
     }
 
-    const targetBranch = currentModeBranch?.id || selectedBranchId;
+    const targetBranch = selectedBranchId || currentModeBranch?.id;
     if (!targetBranch) {
       showToast("error", "برجاء اختيار الفرع أولاً");
       return;
@@ -916,7 +926,7 @@ export default function HomePage() {
       ];
 
   return (
-    <div className={`min-h-screen ${themePageBg} text-slate-100 flex flex-col font-sans transition-colors duration-500`} dir="rtl">
+    <div className={`min-h-screen overflow-x-clip ${themePageBg} text-slate-100 flex flex-col font-sans transition-colors duration-500`} dir="rtl">
       {/* ─────────────────────────────────────────────────────────────
           0. UPCOMING / LATE / CANCELLED APPOINTMENT ALERT BANNER
          ───────────────────────────────────────────────────────────── */}
@@ -1243,10 +1253,10 @@ export default function HomePage() {
       {/* ─────────────────────────────────────────────────────────────
           1. LUXURY TOP NAVIGATION BAR (RESPONSIVE & OVERLAP-PROOF)
          ───────────────────────────────────────────────────────────── */}
-      <header className={`sticky top-0 z-40 ${themeHeaderBg} backdrop-blur-md border-b px-3 sm:px-8 py-2.5 sm:py-3.5 flex items-center justify-between shadow-2xl transition-colors duration-500`}>
+      <header className={`sticky top-0 z-40 ${themeHeaderBg} backdrop-blur-md border-b px-2.5 sm:px-8 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 shadow-2xl transition-colors duration-500 max-w-full`}>
         {/* Brand Logo & Name */}
-        <Link href="/" className="flex items-center gap-2 sm:gap-3 group shrink-0">
-          <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl overflow-hidden border-2 ${themePillBorder} shadow-lg bg-black shrink-0 group-hover:scale-105 transition`}>
+        <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0 flex-1 md:flex-initial">
+          <div className={`w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl overflow-hidden border-2 ${themePillBorder} shadow-lg bg-black shrink-0 group-hover:scale-105 transition`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={themeBrandLogo}
@@ -1254,9 +1264,9 @@ export default function HomePage() {
               className="w-full h-full object-cover"
             />
           </div>
-          <div className="leading-tight">
-            <div className="flex items-center gap-1.5">
-              <h1 className={`text-sm sm:text-lg md:text-xl font-black ${themeAccentText} tracking-wide whitespace-nowrap`}>
+          <div className="leading-tight min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h1 className={`text-xs sm:text-lg md:text-xl font-black ${themeAccentText} tracking-normal truncate sm:whitespace-nowrap`}>
                 {isNewSkin
                   ? "مركز كير إن كيف"
                   : isWomen
@@ -1403,13 +1413,13 @@ export default function HomePage() {
         </div>
 
         {/* 📱 Mobile Actions Bar (Completely Overlap-Proof!) */}
-        <div className="flex md:hidden items-center gap-1.5 shrink-0">
+        <div className="flex md:hidden items-center gap-1 shrink-0">
           <PwaInstallButton variant="compact" />
           {/* Quick Branch Badge / Switcher */}
           <button
             type="button"
             onClick={() => setShowBranchGateway(true)}
-            className={`py-1 px-2.5 rounded-xl border text-[11px] font-black flex items-center gap-1 transition ${
+            className={`py-1 px-2 rounded-xl border text-[10px] font-black flex items-center gap-1 transition whitespace-nowrap ${
               isNewSkin
                 ? "bg-teal-500/20 border-teal-400/50 text-teal-300"
                 : isWomen
@@ -1418,14 +1428,14 @@ export default function HomePage() {
             }`}
             title="تبديل الصالون أو فتح البوابة"
           >
-            <span>{isNewSkin ? "💎 كير إن كيف" : isWomen ? "👑 حريمي" : "🎩 رجالي"}</span>
-            <RefreshCw className="w-3 h-3" />
+            <span>{isNewSkin ? "كير إن كيف" : isWomen ? "حريمي" : "رجالي"}</span>
+            <RefreshCw className="w-3 h-3 shrink-0" />
           </button>
 
           {/* Quick Staff Login */}
           <Link
             href="/login"
-            className="p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white transition"
+            className="p-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white transition shrink-0"
             title="دخول الطاقم 🔒"
           >
             <LogIn className="w-4 h-4 text-amber-400" />
@@ -1596,11 +1606,11 @@ export default function HomePage() {
 
         <div className="relative max-w-4xl mx-auto text-center space-y-6">
           {/* 🌟 SINGLE BRAND EMBLEM & DIRECT RETURN BUTTON (NO DUAL TAB CLUTTER) */}
-          <div className="inline-flex items-center gap-2 py-1.5 px-4 rounded-full bg-black/80 border border-white/20 shadow-xl backdrop-blur-xl">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 py-1.5 px-3 sm:px-4 max-w-full rounded-2xl sm:rounded-full bg-black/80 border border-white/20 shadow-xl backdrop-blur-xl">
             <span className="text-base">
               {isNewSkin ? "💎" : isWomen ? "👑" : "🎩"}
             </span>
-            <span className={`text-xs sm:text-sm font-black ${themeAccentText}`}>
+            <span className={`text-[11px] sm:text-sm font-black ${themeAccentText}`}>
               {isNewSkin
                 ? "مركز كير إن كيف VIP (حجرة الاسكين & حجرة الليزر)"
                 : isWomen
@@ -1610,7 +1620,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setShowBranchGateway(true)}
-              className="mr-2 py-0.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] text-white font-bold transition flex items-center gap-1 cursor-pointer"
+              className="py-0.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] text-white font-bold transition flex items-center gap-1 cursor-pointer shrink-0"
             >
               <span>تغيير الصالون 🔄</span>
             </button>
@@ -1628,7 +1638,7 @@ export default function HomePage() {
 
           {/* Brand Slogan */}
           <div className="space-y-2">
-            <div className={`inline-flex items-center gap-2 py-1 px-4 rounded-full ${isNewSkin ? "bg-teal-500/15 border-teal-400/40 text-teal-300" : isWomen ? "bg-rose-500/15 border-rose-400/40 text-rose-300" : "bg-amber-500/15 border-amber-400/40 text-amber-300"} border text-xs font-black shadow-lg`}>
+            <div className={`inline-flex flex-wrap items-center justify-center gap-2 py-1 px-3 sm:px-4 max-w-full rounded-2xl sm:rounded-full ${isNewSkin ? "bg-teal-500/15 border-teal-400/40 text-teal-300" : isWomen ? "bg-rose-500/15 border-rose-400/40 text-rose-300" : "bg-amber-500/15 border-amber-400/40 text-amber-300"} border text-[10px] sm:text-xs font-black shadow-lg text-center break-words`}>
               <span>
                 {isNewSkin
                   ? "💎 CARE IN CAVE • VIP LASER & ADVANCED SKINCARE 💎"
@@ -2329,7 +2339,7 @@ export default function HomePage() {
 
                 {/* Day off warning in Step 3 */}
                 {checkIsDayOff(selectedDate) && (
-                  <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs space-y-1 animate-pulse">
+                  <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs space-y-2">
                     <div className="flex items-center gap-2 font-black text-rose-300">
                       <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
                       <span>
@@ -2340,6 +2350,13 @@ export default function HomePage() {
                       {settings?.dayOffMessage ||
                         "عفواً، الصالون في عطلة أسبوعية يوم الإثنين - نتشرف بحجز موعدكم طوال باقي أيام الأسبوع ✂️"}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDate(getNextWorkingDate(selectedDate))}
+                      className="py-1.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer transition"
+                    >
+                      اختيار أقرب يوم متاح 📅
+                    </button>
                   </div>
                 )}
               </div>
@@ -2366,25 +2383,31 @@ export default function HomePage() {
                 <span>اختر الوقت المناسب:</span>
               </label>
 
-              <div className="flex flex-wrap gap-2">
-                {timeSlots.map((slot) => {
-                  const isSelected = selectedTimeSlot === slot;
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => setSelectedTimeSlot(slot)}
-                      className={`py-1.5 px-3 rounded-xl text-xs font-mono font-bold transition cursor-pointer ${
-                        isSelected
-                          ? `${isWomen ? "bg-rose-500 text-white shadow-rose-500/20" : "bg-amber-500 text-slate-950 shadow-amber-500/20"} font-black shadow-md scale-105`
-                          : "bg-black/50 text-slate-300 hover:text-white border border-white/5"
-                      }`}
-                    >
-                      {slot}
-                    </button>
-                  );
-                })}
-              </div>
+              {checkIsDayOff(selectedDate) ? (
+                <div className="p-3.5 rounded-2xl bg-black/50 border border-rose-500/30 text-rose-300 text-xs font-bold text-center">
+                  ⏸️ المواعيد غير متاحة في يوم العطلة الأسبوعية — اختر يوماً آخر لإظهار الساعات المتاحة
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {timeSlots.map((slot) => {
+                    const isSelected = selectedTimeSlot === slot;
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setSelectedTimeSlot(slot)}
+                        className={`py-1.5 px-3 rounded-xl text-xs font-mono font-bold transition cursor-pointer ${
+                          isSelected
+                            ? `${isWomen ? "bg-rose-500 text-white shadow-rose-500/20" : "bg-amber-500 text-slate-950 shadow-amber-500/20"} font-black shadow-md scale-105`
+                            : "bg-black/50 text-slate-300 hover:text-white border border-white/5"
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -2436,48 +2459,60 @@ export default function HomePage() {
          ───────────────────────────────────────────────────────────── */}
       {showBookingModal && (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-4 font-sans animate-fade-in"
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-start sm:items-center justify-center py-4 px-3 sm:p-4 font-sans animate-fade-in"
           dir="rtl"
         >
-          <div className={`relative w-full max-w-xl ${themeCardBg} border-2 ${themeBorder} rounded-3xl p-6 sm:p-7 shadow-2xl space-y-4`}>
+          <div className={`relative w-full max-w-xl my-auto max-h-[92vh] flex flex-col overflow-hidden ${themeCardBg} border-2 ${themeBorder} rounded-3xl p-4 sm:p-6 shadow-2xl space-y-3`}>
             <button
               onClick={() => setShowBookingModal(false)}
-              className="absolute left-4 top-4 p-2 rounded-xl text-slate-400 hover:text-white bg-white/5 cursor-pointer"
+              className="absolute left-3.5 top-3.5 z-10 p-2 rounded-xl text-slate-300 hover:text-white bg-white/10 cursor-pointer"
+              aria-label="إغلاق"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="text-center space-y-1">
-              <div className={`w-12 h-12 rounded-2xl ${isWomen ? "bg-rose-500/15 border-rose-500/30 text-rose-400" : "bg-amber-500/15 border-amber-500/30 text-amber-400"} border flex items-center justify-center mx-auto text-xl font-bold shadow-lg`}>
+            <div className="text-center space-y-1 shrink-0 pb-2 border-b border-white/10">
+              <div className={`w-10 h-10 rounded-2xl ${isWomen ? "bg-rose-500/15 border-rose-500/30 text-rose-400" : "bg-amber-500/15 border-amber-500/30 text-amber-400"} border flex items-center justify-center mx-auto text-lg font-bold shadow-lg`}>
                 👑
               </div>
-              <h3 className="text-lg font-black text-white">تأكيد تفاصيل وموعد حجزك الملكي</h3>
-              <p className="text-xs text-slate-400">
-                مجموعة الباشا VIP ({isWomen ? "حمام الباشا حريمي وسبا" : "صالون دقن الباشا رجالي"})
+              <h3 className="text-base sm:text-lg font-black text-white px-8">تأكيد تفاصيل وموعد حجزك الملكي</h3>
+              <p className="text-[11px] sm:text-xs text-slate-400">
+                مجموعة الباشا VIP ({isNewSkin ? "كير إن كيف Care in Cave" : isWomen ? "حمام الباشا حريمي وسبا" : "صالون دقن الباشا رجالي"})
               </p>
             </div>
 
+            <div className="overflow-y-auto flex-1 pr-1 space-y-4">
             {/* Branch Selector */}
             <div className="space-y-1.5 text-xs">
               <label className="font-bold text-slate-300 flex items-center gap-1.5">
                 <MapPin className={`w-3.5 h-3.5 ${themeAccentText}`} />
                 <span>الفرع المطلوب:</span>
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {branches.map((b) => {
-                  const isCurrentSelected = (selectedBranchId === b.id) || (currentModeBranch?.id === b.id);
+                  const isBranchPicked = (selectedBranchId || currentModeBranch?.id) === b.id;
                   return (
                     <button
                       key={b.id}
                       type="button"
-                      onClick={() => setSelectedBranchId(b.id)}
-                      className={`p-2.5 rounded-xl border text-xs font-bold transition text-right cursor-pointer ${
-                        selectedBranchId === b.id
-                          ? `${isWomen ? "bg-rose-600 text-white border-rose-400 font-black" : "bg-amber-500 text-slate-950 border-amber-400 font-black"}`
+                      onClick={() => {
+                        setSelectedBranchId(b.id);
+                        setSelectedSpecialistId("");
+                        if (b.code === "BR-HAMMAM-WOMEN" || b.name?.includes("حمام")) {
+                          setActiveMode("WOMEN");
+                        } else if (b.code === "BR-NEWSKIN" || b.name?.includes("كير إن كيف")) {
+                          setActiveMode("NEWSKIN");
+                        } else {
+                          setActiveMode("MEN");
+                        }
+                      }}
+                      className={`p-2.5 rounded-xl border text-xs font-bold transition text-right cursor-pointer min-w-0 w-full ${
+                        isBranchPicked
+                          ? `${isNewSkin ? "bg-teal-500 text-slate-950 border-teal-300 font-black" : isWomen ? "bg-rose-600 text-white border-rose-400 font-black" : "bg-amber-500 text-slate-950 border-amber-400 font-black"}`
                           : "bg-black/50 text-slate-300 border-white/10 hover:border-amber-500/30"
                       }`}
                     >
-                      <div className="font-bold">{b.name}</div>
+                      <div className="font-bold truncate">{b.name}</div>
                       <div className="text-[10px] opacity-80 font-normal truncate">{b.address}</div>
                     </button>
                   );
@@ -2539,14 +2574,22 @@ export default function HomePage() {
               />
 
               {checkIsDayOff(selectedDate) && (
-                <div className="p-3.5 rounded-2xl bg-rose-500/15 border-2 border-rose-500/40 text-rose-200 text-xs space-y-1 animate-pulse">
+                <div className="p-3.5 rounded-2xl bg-rose-500/15 border-2 border-rose-500/40 text-rose-200 text-xs space-y-2">
                   <div className="flex items-center gap-2 font-black text-rose-300">
                     <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
                     <span>عطلة الصالون الأسبوعية ({settings?.weeklyDayOff === "MONDAY" ? "يوم الإثنين" : settings?.weeklyDayOff})</span>
                   </div>
                   <p className="text-[11px] text-slate-200 leading-relaxed">
-                    عفواً، الصالون في عطلة أسبوعية - نتشرف بحجز موعدكم طوال باقي أيام الأسبوع ✂️
+                    {settings?.dayOffMessage ||
+                      "عفواً، الصالون في عطلة أسبوعية - نتشرف بحجز موعدكم طوال باقي أيام الأسبوع ✂️"}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(getNextWorkingDate(selectedDate))}
+                    className="py-1.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] cursor-pointer transition"
+                  >
+                    اختيار أقرب يوم متاح 📅
+                  </button>
                 </div>
               )}
             </div>
@@ -2557,25 +2600,31 @@ export default function HomePage() {
                 <Clock className={`w-3.5 h-3.5 ${themeAccentText}`} />
                 <span>اختر وقت الحضور المناسب لك:</span>
               </label>
-              <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 max-h-32 overflow-y-auto p-2 rounded-xl bg-black/40 border border-white/10">
-                {timeSlots.map((slot) => {
-                  const isSelected = selectedTimeSlot === slot;
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => setSelectedTimeSlot(slot)}
-                      className={`py-1 px-1.5 rounded-lg text-[10px] font-mono font-bold transition cursor-pointer ${
-                        isSelected
-                          ? `${isWomen ? "bg-rose-500 text-white shadow-rose-500/20" : "bg-amber-500 text-slate-950 shadow-amber-500/20"} font-black shadow-md scale-105`
-                          : "bg-white/5 text-slate-300 hover:text-white hover:bg-white/10"
-                      }`}
-                    >
-                      {slot}
-                    </button>
-                  );
-                })}
-              </div>
+              {checkIsDayOff(selectedDate) ? (
+                <div className="p-3 rounded-xl bg-black/50 border border-rose-500/30 text-rose-300 text-[11px] font-bold text-center">
+                  ⏸️ المواعيد مغلقة في يوم العطلة الأسبوعية — اختر يوماً آخر لإتاحة المواعيد
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-black/40 border border-white/10">
+                  {timeSlots.map((slot) => {
+                    const isSelected = selectedTimeSlot === slot;
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setSelectedTimeSlot(slot)}
+                        className={`py-1.5 px-1.5 rounded-lg text-[10px] font-mono font-bold transition cursor-pointer ${
+                          isSelected
+                            ? `${isWomen ? "bg-rose-500 text-white shadow-rose-500/20" : "bg-amber-500 text-slate-950 shadow-amber-500/20"} font-black shadow-md`
+                            : "bg-white/5 text-slate-300 hover:text-white hover:bg-white/10"
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Selected Services Summary */}
@@ -2616,9 +2665,10 @@ export default function HomePage() {
                 </span>
               </div>
             )}
+            </div>
 
             {/* Buttons */}
-            <div className="flex items-center gap-2 pt-2">
+            <div className="flex items-center gap-2 pt-3 border-t border-white/10 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowBookingModal(false)}
@@ -2957,7 +3007,7 @@ export default function HomePage() {
          ───────────────────────────────────────────────────────────── */}
       {pageToast && (
         <div
-          className="fixed top-6 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] sm:w-auto animate-fade-in font-sans"
+          className="fixed top-6 left-1/2 -translate-x-1/2 z-[200] max-w-md w-[92%] sm:w-auto animate-fade-in font-sans"
           dir="rtl"
         >
           <div

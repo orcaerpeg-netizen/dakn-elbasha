@@ -206,11 +206,12 @@ export default function PwaInstallButton({
           <button
             type="button"
             onClick={() => openModal("MOBILE")}
-            className="touch-manipulation px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-black font-black text-[11px] sm:text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            className="touch-manipulation px-2 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-black font-black text-[10px] sm:text-xs flex items-center gap-1 sm:gap-1.5 shadow-md shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
             title="تثبيت التطبيق على التابلت والموبايل (أندرويد، آيباد، وآيفون)"
           >
-            <Smartphone size={14} />
-            <span>📲 تثبيت للتابلت / الموبايل</span>
+            <Smartphone size={13} className="shrink-0" />
+            <span className="sm:hidden">تثبيت التطبيق</span>
+            <span className="hidden sm:inline">📲 تثبيت للتابلت / الموبايل</span>
           </button>
 
           <button

@@ -66,6 +66,7 @@ export default function StaffLoginPage() {
   const [quickPin, setQuickPin] = useState("");
   const [quickPinError, setQuickPinError] = useState("");
   const [quickSubmitting, setQuickSubmitting] = useState(false);
+  const [mgmtLoginTarget, setMgmtLoginTarget] = useState<"DEFAULT" | "POS">("DEFAULT");
 
   const loadQuickAccounts = useCallback(async () => {
     setLoadingAccounts(true);
@@ -153,7 +154,15 @@ export default function StaffLoginPage() {
           // Personal device login via /login must not trigger tablet auto-return kiosk mode
           setKioskModeActive(false);
           saveStaffSession(data.user);
-          router.push(getDefaultRouteForRole(data.user.role));
+          const isMgmtRole =
+            data.user.role === "owner" ||
+            data.user.role === "general_manager" ||
+            data.user.role === "operations_manager";
+          if (isMgmtRole && mgmtLoginTarget === "POS") {
+            router.push("/pos");
+          } else {
+            router.push(getDefaultRouteForRole(data.user.role));
+          }
         } else {
           setQuickPinError(data.error || "رمز الـ PIN غير صحيح ❌");
           setQuickPin("");
@@ -164,7 +173,7 @@ export default function StaffLoginPage() {
         setQuickSubmitting(false);
       }
     },
-    [quickSubmitting, router]
+    [quickSubmitting, router, mgmtLoginTarget]
   );
 
   const handleDigitClick = (digit: string) => {
@@ -654,6 +663,35 @@ export default function StaffLoginPage() {
                 </p>
               </div>
             </div>
+
+            {(selectedAccount.role === "general_manager" ||
+              selectedAccount.role === "operations_manager" ||
+              selectedAccount.role === "owner") && (
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/60 border border-white/10 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setMgmtLoginTarget("DEFAULT")}
+                  className={`py-1.5 px-2 rounded-lg font-black transition cursor-pointer ${
+                    mgmtLoginTarget === "DEFAULT"
+                      ? "bg-amber-500 text-slate-950"
+                      : "text-slate-300 hover:bg-white/5"
+                  }`}
+                >
+                  📊 لوحة الإدارة
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMgmtLoginTarget("POS")}
+                  className={`py-1.5 px-2 rounded-lg font-black transition cursor-pointer ${
+                    mgmtLoginTarget === "POS"
+                      ? "bg-emerald-500 text-slate-950"
+                      : "text-slate-300 hover:bg-white/5"
+                  }`}
+                >
+                  💰 كاشير الفروع POS
+                </button>
+              </div>
+            )}
 
             {quickPinError && (
               <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-bold text-center">
