@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getSalonBusinessDayStart, getSalonYesterdayRange } from "@/lib/business-day";
 
 export async function GET(req: Request) {
   try {
@@ -9,27 +10,18 @@ export async function GET(req: Request) {
 
     let dateFilter: any = {};
     const now = new Date();
+    const businessDayStart = getSalonBusinessDayStart(now);
 
     if (period === "TODAY") {
-      const start = new Date(now);
-      start.setHours(0, 0, 0, 0);
-      dateFilter = { gte: start };
+      dateFilter = { gte: businessDayStart };
     } else if (period === "YESTERDAY") {
-      const start = new Date(now);
-      start.setDate(start.getDate() - 1);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(now);
-      end.setHours(0, 0, 0, 0);
-      dateFilter = { gte: start, lt: end };
+      const yr = getSalonYesterdayRange(now);
+      dateFilter = { gte: yr.start, lt: yr.end };
     } else if (period === "WEEK") {
-      const start = new Date(now);
-      start.setDate(start.getDate() - 7);
-      start.setHours(0, 0, 0, 0);
+      const start = new Date(businessDayStart.getTime() - 7 * 86400000);
       dateFilter = { gte: start };
     } else if (period === "MONTH") {
-      const start = new Date(now);
-      start.setDate(start.getDate() - 30);
-      start.setHours(0, 0, 0, 0);
+      const start = new Date(businessDayStart.getTime() - 30 * 86400000);
       dateFilter = { gte: start };
     }
 

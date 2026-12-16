@@ -226,6 +226,9 @@ export default function AdminPage() {
   const prevPendingApprovalsRef = useRef<number>(-1);
   const [liveReceiptAlerts, setLiveReceiptAlerts] = useState<any[]>([]);
   const seenCompletedTicketIdsRef = useRef<Set<string> | null>(null);
+  const [showReceiptBellDropdown, setShowReceiptBellDropdown] = useState<boolean>(false);
+  const [selectedFullReceiptModal, setSelectedFullReceiptModal] = useState<any>(null);
+  const [loadingFullReceipt, setLoadingFullReceipt] = useState<boolean>(false);
   const [editingBranchCodeId, setEditingBranchCodeId] = useState<string | null>(null);
   const [editingBranchCodeVal, setEditingBranchCodeVal] = useState<string>("");
 
@@ -695,44 +698,7 @@ export default function AdminPage() {
       if (dataU.success && dataU.users) setUsers(dataU.users);
       if (dataT.success && dataT.tickets) {
         setTickets(dataT.tickets);
-        const completedList = (dataT.tickets as any[]).filter((t: any) => t.status === "COMPLETED");
-        if (seenCompletedTicketIdsRef.current === null) {
-          seenCompletedTicketIdsRef.current = new Set(completedList.map((t: any) => t.id));
-        } else {
-          const newlySettled = completedList.filter((t: any) => {
-            if (seenCompletedTicketIdsRef.current!.has(t.id)) return false;
-            if (!canSwitchBranches && currentUser?.branchId && t.branchId !== currentUser.branchId) {
-              return false;
-            }
-            return true;
-          });
-          if (newlySettled.length > 0) {
-            newlySettled.forEach((t: any) => seenCompletedTicketIdsRef.current!.add(t.id));
-            setLiveReceiptAlerts((prev) => {
-              const existingIds = new Set(prev.map((x) => x.id));
-              const additions = newlySettled
-                .filter((x: any) => !existingIds.has(x.id))
-                .map((t: any) => ({
-                  id: t.id,
-                  ticketNumber: t.ticketNumber,
-                  branchName: t.branch?.name || "الفرع",
-                  customerName: t.customerName || "عميل VIP",
-                  specialistName: t.specialist?.name || "مباشر كاشير",
-                  cashierName: t.cashierName || "كاشير الفرع",
-                  finalAmount: Number(t.finalAmount || 0),
-                  paymentMethod: t.paymentMethod || "CASH",
-                  receivedAt: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
-                }));
-              return [...additions, ...prev].slice(0, 15);
-            });
-            playWatchdogChime();
-            const firstR = newlySettled[0];
-            showToast(
-              "success",
-              `🧾 ريسيت جديد #${firstR.ticketNumber} (${firstR.branch?.name || "الفرع"}) — ${firstR.finalAmount || 0} ج.م • كاشير: ${firstR.cashierName || "الفرع"}`
-            );
-          }
-        }
+        processIncomingCompletedTickets(dataT.tickets);
       }
       if (dataL.success && dataL.ledgers) {
         setLedgers(dataL.ledgers);
@@ -837,6 +803,121 @@ export default function AdminPage() {
     }
   };
 
+  const parseReceiptItemsList = (val: any): any[] => {
+    if (Array.isArray(val)) return val;
+    if (typeof val === "string") {
+      try {
+        const parsed = JSON.parse(val);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+
+  const formatPaymentMethodLabel = (method?: string) => {
+    if (!method) return "كاش";
+    if (method === "CASH") return "كاش (نقدي)";
+    if (method === "CARD" || method === "VISA") return "فيزا / بطاقة";
+    if (method === "INSTAPAY") return "إنستا باي";
+    if (method === "WALLET") return "محفظة إلكترونية";
+    if (method === "PACKAGE") return "باكدج / رصيد";
+    return method;
+  };
+
+  const processIncomingCompletedTickets = (ticketRows: any[], mergeIntoTicketsState = false) => {
+    const completedList = (ticketRows || []).filter((t: any) => t.status === "COMPLETED");
+    if (seenCompletedTicketIdsRef.current === null) {
+      seenCompletedTicketIdsRef.current = new Set(completedList.map((t: any) => t.id));
+      return;
+    }
+    const newlySettled = completedList.filter((t: any) => {
+      if (seenCompletedTicketIdsRef.current!.has(t.id)) return false;
+      if (!canSwitchBranches && currentUser?.branchId && t.branchId !== currentUser.branchId) {
+        return false;
+      }
+      return true;
+    });
+    if (newlySettled.length === 0) return;
+
+    newlySettled.forEach((t: any) => seenCompletedTicketIdsRef.current!.add(t.id));
+    if (mergeIntoTicketsState) {
+      setTickets((prev) => {
+        const existingMap = new Map(prev.map((x: any) => [x.id, x]));
+        newlySettled.forEach((t: any) => existingMap.set(t.id, t));
+        return Array.from(existingMap.values()).sort(
+          (a: any, b: any) =>
+            new Date(b.completedAt || b.createdAt).getTime() -
+            new Date(a.completedAt || a.createdAt).getTime()
+        );
+      });
+    }
+
+    setLiveReceiptAlerts((prev) => {
+      const existingIds = new Set(prev.map((x) => x.id));
+      const additions = newlySettled
+        .filter((x: any) => !existingIds.has(x.id))
+        .map((t: any) => ({
+          id: t.id,
+          ticketNumber: t.ticketNumber,
+          branchName: t.branch?.name || "الفرع",
+          customerName: t.customerName || "عميل VIP",
+          specialistName: t.specialist?.name || "مباشر كاشير",
+          cashierName: t.cashierName || "كاشير الفرع",
+          finalAmount: Number(t.finalAmount || 0),
+          paymentMethod: t.paymentMethod || "CASH",
+          receivedAt: new Date(t.completedAt || Date.now()).toLocaleTimeString("ar-EG", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          rawTicket: t,
+        }));
+      return [...additions, ...prev].slice(0, 20);
+    });
+
+    playWatchdogChime();
+    const firstR = newlySettled[0];
+    showToast(
+      "success",
+      `🧾 ريسيت جديد #${firstR.ticketNumber} (${firstR.branch?.name || "الفرع"}) — ${firstR.finalAmount || 0} ج.م • كاشير: ${firstR.cashierName || "الفرع"}`
+    );
+  };
+
+  const openFullReceiptModal = async (ticketOrAlert: any) => {
+    if (!ticketOrAlert) return;
+    setShowReceiptBellDropdown(false);
+    const candidate = ticketOrAlert.rawTicket || ticketOrAlert;
+    const hasItems = candidate.servicesJson !== undefined || candidate.retailJson !== undefined;
+    if (hasItems && candidate.ticketNumber) {
+      setSelectedFullReceiptModal(candidate);
+      return;
+    }
+    const ticketNum = candidate.ticketNumber;
+    if (!ticketNum) {
+      setSelectedFullReceiptModal(candidate);
+      return;
+    }
+    const localMatch = tickets.find((t: any) => t.ticketNumber === ticketNum);
+    if (localMatch && (localMatch.servicesJson !== undefined || localMatch.retailJson !== undefined)) {
+      setSelectedFullReceiptModal(localMatch);
+      return;
+    }
+    try {
+      setLoadingFullReceipt(true);
+      setSelectedFullReceiptModal(candidate);
+      const res = await fetch(`/api/tickets?ticketNumber=${encodeURIComponent(ticketNum)}`, { cache: "no-store" });
+      const data = await res.json();
+      if (data.success && data.ticket) {
+        setSelectedFullReceiptModal(data.ticket);
+      }
+    } catch {
+      // fallback to existing partial data
+    } finally {
+      setLoadingFullReceipt(false);
+    }
+  };
+
   useEffect(() => {
     if (currentUser) {
       loadAllData();
@@ -844,6 +925,19 @@ export default function AdminPage() {
         if (typeof document !== "undefined" && document.hidden) return;
         loadAllData();
       }, 8000);
+      const fastReceiptPoll = setInterval(async () => {
+        if (typeof document !== "undefined" && document.hidden) return;
+        try {
+          const bq = !canSwitchBranches && currentUser?.branchId ? `&branchId=${encodeURIComponent(currentUser.branchId)}` : "";
+          const res = await fetch(`/api/tickets?status=COMPLETED&limit=25${bq}`, { cache: "no-store" });
+          const data = await res.json();
+          if (data.success && Array.isArray(data.tickets)) {
+            processIncomingCompletedTickets(data.tickets, true);
+          }
+        } catch {
+          // ignore transient poll error
+        }
+      }, 4500);
       const onVis = () => {
         if (typeof document !== "undefined" && !document.hidden) {
           loadAllData();
@@ -852,6 +946,7 @@ export default function AdminPage() {
       document.addEventListener("visibilitychange", onVis);
       return () => {
         clearInterval(interval);
+        clearInterval(fastReceiptPoll);
         document.removeEventListener("visibilitychange", onVis);
       };
     }
@@ -2662,13 +2757,21 @@ export default function AdminPage() {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="font-mono font-black text-emerald-400 text-xs">{rc.finalAmount} ج</span>
+                  <button
+                    type="button"
+                    onClick={() => openFullReceiptModal(rc)}
+                    className="py-1 px-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px] cursor-pointer"
+                    title="معاينة الشيك بالتفصيل الكامل داخل اللوحة"
+                  >
+                    عرض الشيك كامل 🧾
+                  </button>
                   <Link
                     href={`/receipt?ticket=${encodeURIComponent(rc.ticketNumber)}`}
                     target="_blank"
-                    className="py-1 px-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px]"
-                    title="معاينة تفاصيل الريسيت"
+                    className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-200 text-[10px] font-black"
+                    title="فتح رابط الريسيت في تبويب مستقل"
                   >
-                    عرض 🧾
+                    ↗
                   </Link>
                   <button
                     type="button"
@@ -2839,6 +2942,128 @@ export default function AdminPage() {
             <Printer className="w-3.5 h-3.5 text-amber-400" />
             <span className="hidden sm:inline">فاحص الطابعة 🖨️</span>
           </button>
+
+          {/* Live Receipts Notification Bell & Drawer */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowReceiptBellDropdown((prev) => !prev)}
+              className={`relative p-2 rounded-xl border transition cursor-pointer flex items-center gap-1.5 text-xs font-black ${
+                liveReceiptAlerts.length > 0
+                  ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200 animate-pulse"
+                  : "bg-white/5 border-white/10 hover:bg-white/10 text-slate-200"
+              }`}
+              title="سجل إشعارات الشيكات والريسيتات المحصلة لحظياً"
+            >
+              {liveReceiptAlerts.length > 0 ? (
+                <BellRing className="w-4 h-4 text-emerald-300" />
+              ) : (
+                <Bell className="w-4 h-4 text-amber-300" />
+              )}
+              <span className="hidden md:inline">الشيكات</span>
+              {liveReceiptAlerts.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black font-mono">
+                  {liveReceiptAlerts.length}
+                </span>
+              )}
+            </button>
+
+            {showReceiptBellDropdown && (
+              <div className="absolute left-0 top-full mt-2 w-[340px] sm:w-[390px] max-h-[72vh] overflow-y-auto rounded-3xl bg-[#11131d] border border-emerald-500/35 shadow-2xl p-3.5 z-50 space-y-3 text-xs">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                  <div className="font-black text-emerald-300 flex items-center gap-1.5">
+                    <Receipt className="w-4 h-4" />
+                    <span>إشعارات وسجل الريسيتات المحصلة</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {liveReceiptAlerts.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setLiveReceiptAlerts([])}
+                        className="text-[10px] text-slate-400 hover:text-white font-bold cursor-pointer"
+                      >
+                        تصفير الجرس ✓
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowReceiptBellDropdown(false)}
+                      className="p-1 rounded-lg bg-white/5 hover:bg-white/15 text-slate-400 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {liveReceiptAlerts.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-black text-emerald-400 uppercase">
+                      🔔 شيكات جديدة ({liveReceiptAlerts.length})
+                    </div>
+                    {liveReceiptAlerts.map((rc) => (
+                      <button
+                        key={`bell-new-${rc.id}`}
+                        type="button"
+                        onClick={() => openFullReceiptModal(rc)}
+                        className="w-full text-right p-2.5 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-between gap-2 cursor-pointer transition"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-black text-emerald-300">#{rc.ticketNumber}</span>
+                            <span className="text-[10px] text-amber-300 font-bold truncate">{rc.branchName}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-300 truncate">
+                            {rc.customerName} • {rc.specialistName} • كاشير: {rc.cashierName}
+                          </div>
+                        </div>
+                        <div className="text-left shrink-0">
+                          <div className="font-mono font-black text-emerald-300">{rc.finalAmount} ج.م</div>
+                          <div className="text-[10px] text-emerald-200 font-bold">عرض الشيك 🧾</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-black text-slate-400">
+                    أحدث الشيكات المحصلة بالنظام:
+                  </div>
+                  {tickets.filter((t) => t.status === "COMPLETED").slice(0, 10).length === 0 ? (
+                    <div className="py-6 text-center text-slate-500 text-[11px]">
+                      لا توجد شيكات محصلة مسجلة حالياً
+                    </div>
+                  ) : (
+                    tickets
+                      .filter((t) => t.status === "COMPLETED")
+                      .slice(0, 10)
+                      .map((t) => (
+                        <button
+                          key={`bell-hist-${t.id}`}
+                          type="button"
+                          onClick={() => openFullReceiptModal(t)}
+                          className="w-full text-right p-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 cursor-pointer transition"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono font-black text-amber-300">#{t.ticketNumber}</span>
+                              <span className="text-[10px] text-slate-400 truncate">{t.branch?.name || "الفرع"}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-300 truncate">
+                              {t.customerName || "عميل صالون"} • {t.specialist?.name || "مباشر"} • كاشير: {t.cashierName || "الفرع"}
+                            </div>
+                          </div>
+                          <div className="text-left shrink-0">
+                            <div className="font-mono font-black text-white">{t.finalAmount} ج.م</div>
+                            <div className="text-[10px] text-sky-300 font-bold">عرض كامل 🧾</div>
+                          </div>
+                        </button>
+                      ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Card 2 QR */}
           <button
@@ -3400,6 +3625,7 @@ export default function AdminPage() {
                   products={products}
                   onRefreshParent={() => loadAllData()}
                   onNotify={(type, msg) => showToast(type, msg)}
+                  onViewReceipt={(t) => openFullReceiptModal(t)}
                 />
               </div>
 
@@ -8391,6 +8617,206 @@ export default function AdminPage() {
         }}
         onError={(msg) => showToast("error", msg)}
       />
+
+      {/* 11. FULL ROYAL RECEIPT INSPECTION MODAL */}
+      {selectedFullReceiptModal && (() => {
+        const rc = selectedFullReceiptModal;
+        const rcServices = parseReceiptItemsList(rc.servicesJson ?? rc.services);
+        const rcRetail = parseReceiptItemsList(rc.retailJson ?? rc.retailItems);
+        const svcTotal = Number(rc.servicesTotal ?? rcServices.reduce((s: number, i: any) => s + Number(i.price || 0), 0));
+        const retTotal = Number(rc.retailTotal ?? rcRetail.reduce((s: number, i: any) => s + Number(i.total ?? (Number(i.price || 0) * Number(i.qty || 1))), 0));
+
+        return (
+          <div
+            className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+            onClick={() => setSelectedFullReceiptModal(null)}
+          >
+            <div
+              className="w-full max-w-lg rounded-3xl bg-[#10121c] border border-amber-500/40 shadow-2xl overflow-hidden text-white my-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="p-5 bg-gradient-to-l from-amber-500/20 via-[#161926] to-[#10121c] border-b border-amber-500/25 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 font-black">
+                    <Receipt className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-base font-black text-amber-300">
+                        تفاصيل الشيك #{rc.ticketNumber}
+                      </h3>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          rc.status === "COMPLETED"
+                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                            : rc.status === "REFUNDED"
+                            ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                            : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                        }`}
+                      >
+                        {rc.status === "COMPLETED"
+                          ? "تم التحصيل ✓"
+                          : rc.status === "REFUNDED"
+                          ? "مسترجع ↩"
+                          : rc.status}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      {rc.branch?.name || rc.branchName || "فرع دار دقن وحمام الباشا"} •{" "}
+                      {new Date(rc.completedAt || rc.createdAt || Date.now()).toLocaleString("ar-EG", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFullReceiptModal(null)}
+                  className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-300 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+                {loadingFullReceipt && (
+                  <div className="text-center text-amber-300 font-bold text-[11px] animate-pulse">
+                    جاري تحميل البنود الكاملة للشيك...
+                  </div>
+                )}
+
+                {/* Metadata Grid */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
+                    <div className="text-[10px] text-slate-400 mb-0.5">العميل</div>
+                    <div className="font-black text-white">{rc.customerName || "عميل صالون"}</div>
+                    {rc.customerPhone && (
+                      <div className="text-[10px] font-mono text-slate-400">{rc.customerPhone}</div>
+                    )}
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
+                    <div className="text-[10px] text-slate-400 mb-0.5">المتخصص / الكرسي</div>
+                    <div className="font-black text-amber-200">
+                      {rc.specialist?.name || rc.specialistName || "مباشر كاشير"}
+                    </div>
+                    {rc.chairNumber && (
+                      <div className="text-[10px] text-slate-400">كرسي #{rc.chairNumber}</div>
+                    )}
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
+                    <div className="text-[10px] text-slate-400 mb-0.5">الكاشير المُحصّل</div>
+                    <div className="font-black text-sky-300">{rc.cashierName || "كاشير الفرع"}</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
+                    <div className="text-[10px] text-slate-400 mb-0.5">طريقة الدفع</div>
+                    <div className="font-black text-emerald-300">
+                      {formatPaymentMethodLabel(rc.paymentMethod)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Itemized Services & Products */}
+                <div className="space-y-2">
+                  <div className="font-black text-slate-300 flex items-center justify-between">
+                    <span>تفاصيل الخدمات والمنتجات</span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      {rcServices.length + rcRetail.length} بند
+                    </span>
+                  </div>
+                  <div className="rounded-2xl bg-black/40 border border-white/10 divide-y divide-white/5">
+                    {rcServices.length === 0 && rcRetail.length === 0 ? (
+                      <div className="p-4 text-center text-slate-500">لا توجد بنود مسجلة</div>
+                    ) : (
+                      <>
+                        {rcServices.map((s: any, idx: number) => (
+                          <div key={`modal-s-${idx}`} className="p-3 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Scissors className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                              <span className="font-bold text-slate-100">{s.nameAr || s.name}</span>
+                            </div>
+                            <span className="font-mono font-black text-amber-300">{Number(s.price || 0)} ج.م</span>
+                          </div>
+                        ))}
+                        {rcRetail.map((r: any, idx: number) => (
+                          <div key={`modal-r-${idx}`} className="p-3 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <ShoppingBag className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                              <span className="font-bold text-slate-100">
+                                {r.nameAr || r.name} × {r.qty || 1}
+                              </span>
+                            </div>
+                            <span className="font-mono font-black text-sky-300">
+                              {Number(r.total ?? Number(r.price || 0) * Number(r.qty || 1))} ج.م
+                            </span>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Financial Totals */}
+                <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-1.5 text-[11px]">
+                  <div className="flex justify-between text-slate-300">
+                    <span>إجمالي الخدمات:</span>
+                    <span className="font-mono font-bold">{svcTotal} ج.م</span>
+                  </div>
+                  <div className="flex justify-between text-slate-300">
+                    <span>إجمالي المنتجات (الريتيل):</span>
+                    <span className="font-mono font-bold">{retTotal} ج.م</span>
+                  </div>
+                  {Number(rc.discount || 0) > 0 && (
+                    <div className="flex justify-between text-rose-300">
+                      <span>الخصم المطبق:</span>
+                      <span className="font-mono font-bold">- {rc.discount} ج.م</span>
+                    </div>
+                  )}
+                  {Number(rc.tipAmount || 0) > 0 && (
+                    <div className="flex justify-between text-amber-300">
+                      <span>إكرامية (Tips):</span>
+                      <span className="font-mono font-bold">+ {rc.tipAmount} ج.م</span>
+                    </div>
+                  )}
+                  <div className="pt-2 border-t border-white/10 flex items-center justify-between text-sm">
+                    <span className="font-black text-emerald-200">الصافي المدفوع:</span>
+                    <span className="font-mono font-black text-xl text-emerald-300">
+                      {Number(rc.finalAmount || 0)} ج.م
+                    </span>
+                  </div>
+                </div>
+
+                {rc.status === "REFUNDED" && rc.refundReason && (
+                  <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-[11px]">
+                    <strong>سبب الاسترجاع:</strong> {rc.refundReason}
+                    {rc.refundedBy ? ` (بواسطة: ${rc.refundedBy})` : ""}
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex items-center gap-2 pt-1">
+                  <Link
+                    href={`/receipt?ticket=${encodeURIComponent(rc.ticketNumber)}`}
+                    target="_blank"
+                    className="flex-1 py-2.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-center flex items-center justify-center gap-1.5 transition"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>فتح وطباعة الريسيت</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFullReceiptModal(null)}
+                    className="py-2.5 px-5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-black cursor-pointer transition"
+                  >
+                    إغلاق
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

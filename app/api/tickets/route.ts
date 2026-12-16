@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendPushNotifications } from "@/lib/push";
+import { getSalonBusinessDayStart } from "@/lib/business-day";
 import {
   adjustRetailInventoryDelta,
   performTicketEdit,
@@ -68,9 +69,16 @@ export async function GET(req: Request) {
           finalAmount: true,
           paymentMethod: true,
           status: true,
+          cashierName: true,
+          chairNumber: true,
+          notes: true,
+          refundedBy: true,
+          refundReason: true,
           createdAt: true,
+          updatedAt: true,
           branch: { select: { name: true, address: true, phone: true } },
           specialist: { select: { name: true } },
+          customer: { select: { name: true, phone: true } },
         },
       });
       return NextResponse.json({ success: Boolean(ticket), ticket: ticket || null });
@@ -382,8 +390,7 @@ export async function PATCH(req: Request) {
     if (action === "CANCEL_WAITING" || action === "CANCEL_TICKET" || action === "CLOSE_DUPLICATE_OR_STALE") {
       if (action === "CLOSE_DUPLICATE_OR_STALE") {
         const actorRole = String(body.actorRole || "");
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
+        const startOfToday = getSalonBusinessDayStart();
         const isOldTicket = new Date(ticket.createdAt).getTime() < startOfToday.getTime();
         const isMgmt = BIG_FOUR_ROLES.has(actorRole);
         if (!isMgmt && !isOldTicket) {
@@ -1000,6 +1007,44 @@ export async function PATCH(req: Request) {
       });
 
       return NextResponse.json({ success: true, ...res });
+    }
+
+    // 9. BIG FOUR ONLY: RESTORE A REFUNDED CHECK BACK TO READY_FOR_CASHIER (إعادة تفعيل شيك مسترجع بالخطأ للتحصيل)
+    if (action === "RESTORE_REFUNDED") {
+      const actor = await verifyBigFourActor(body);
+      if (!actor) {
+        return NextResponse.json(
+          { success: false, error: "غير مصرح: إعادة تفعيل الشيكات المسترجعة متاح فقط للإدارة العليا (الأربعة الكبار)" },
+          { status: 403 }
+        );
+      }
+      if (ticket.status !== "REFUNDED") {
+        return NextResponse.json(
+          { success: false, error: "هذا الشيك ليس في حالة مسترجع" },
+          { status: 400 }
+        );
+      }
+
+      const restoreNote = `♻️ [تم إعادة تفعيل الشيك للتحصيل بواسطة: ${actor.name}]`;
+      const updated = await prisma.ticket.update({
+        where: { id: ticketId },
+        data: {
+          status: "READY_FOR_CASHIER",
+          refundedBy: null,
+          refundedAt: null,
+          refundReason: null,
+          notes: ticket.notes ? `${ticket.notes} | ${restoreNote}` : restoreNote,
+        },
+        include: {
+          specialist: {
+            select: { id: true, name: true, photo: true, chairNumber: true, status: true, commissionRate: true },
+          },
+          branch: { select: { id: true, name: true, code: true, address: true, phone: true } },
+          customer: { select: { id: true, name: true, phone: true } },
+        },
+      });
+
+      return NextResponse.json({ success: true, ticket: updated });
     }
 
     return NextResponse.json({ success: false, error: "عملية غير صالحة" }, { status: 400 });

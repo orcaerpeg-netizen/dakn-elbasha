@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { clearStaffSession, readStaffSession } from "@/lib/staff-session";
+import { getSalonBusinessDayStart } from "@/lib/business-day";
 import {
   buildHammamDeptSlipHtml,
   extractHammamDeptOrder,
@@ -498,9 +499,7 @@ export default function CashierPosPage() {
     e?.stopPropagation();
     if (!t?.id) return;
     const isOld = (() => {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      return new Date(t.createdAt).getTime() < d.getTime();
+      return new Date(t.createdAt).getTime() < getSalonBusinessDayStart().getTime();
     })();
     if (!isOwnerOrGM && !isOld) {
       showToast("error", "حذف شيكات اليوم بدون تحصيل متاح للإدارة فقط أو عبر طلب إلغاء");
@@ -2943,11 +2942,7 @@ ${servicesText ? `*الخدمات:* \n${servicesText}\n` : ""}${productsText ? `
         {/* LEFT / MAIN COLUMN: ACTIVE CHAIRS & TICKETS (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
           {(() => {
-            const startOfTodayMs = (() => {
-              const d = new Date();
-              d.setHours(0, 0, 0, 0);
-              return d.getTime();
-            })();
+            const startOfTodayMs = getSalonBusinessDayStart().getTime();
             const waitingTickets = tickets.filter((t) => t.status === "WAITING" && !settledTicketIdsRef.current.has(t.id));
             const activeChairPool = tickets
               .filter(

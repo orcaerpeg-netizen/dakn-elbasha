@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getSalonBusinessDayStart } from "@/lib/business-day";
 import { computeShiftDetailedAnalytics } from "@/lib/shift-analytics";
 
 export async function GET(req: Request) {
@@ -358,8 +359,7 @@ export async function POST(req: Request) {
           );
         }
 
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
+        const startOfToday = getSalonBusinessDayStart();
         const lastClosedToday = await prisma.cashShift.findFirst({
           where: {
             branchId: resolvedBranchId,
@@ -382,6 +382,28 @@ export async function POST(req: Request) {
             branch: { select: { id: true, name: true } },
           },
         });
+      }
+
+      // Release any specialist still marked WITH_CLIENT in this branch when no IN_CHAIR ticket exists
+      if (resolvedBranchId) {
+        try {
+          const activeInChair = await prisma.ticket.findMany({
+            where: { branchId: resolvedBranchId, status: "IN_CHAIR" },
+            select: { specialistId: true },
+          });
+          const busyIds = new Set(activeInChair.map((t) => t.specialistId).filter(Boolean));
+          const stuckSpecs = await prisma.specialist.findMany({
+            where: { branchId: resolvedBranchId, status: "WITH_CLIENT" },
+            select: { id: true },
+          });
+          const toFree = stuckSpecs.map((s) => s.id).filter((id) => !busyIds.has(id));
+          if (toFree.length > 0) {
+            await prisma.specialist.updateMany({
+              where: { id: { in: toFree } },
+              data: { status: "AVAILABLE" },
+            });
+          }
+        } catch {}
       }
 
       return NextResponse.json({ success: true, shift: closed });

@@ -24,6 +24,7 @@ interface TicketManagePanelProps {
   products: any[];
   onRefreshParent?: () => void;
   onNotify?: (type: "success" | "error" | "info", msg: string) => void;
+  onViewReceipt?: (ticket: any) => void;
   compactHeader?: boolean;
 }
 
@@ -48,6 +49,7 @@ export default function TicketManagePanel({
   products,
   onRefreshParent,
   onNotify,
+  onViewReceipt,
   compactHeader = false,
 }: TicketManagePanelProps) {
   const isBigFour = isBigFourRole(currentUser?.role);
@@ -80,6 +82,7 @@ export default function TicketManagePanel({
   // Live approval requests for checks (Refund / Edit)
   const [approvals, setApprovals] = useState<any[]>([]);
   const [executingReqId, setExecutingReqId] = useState<string | null>(null);
+  const [restoringTicketId, setRestoringTicketId] = useState<string | null>(null);
   const [localError, setLocalError] = useState("");
 
   const toast = (type: "success" | "error" | "info", msg: string) => {
@@ -347,6 +350,33 @@ export default function TicketManagePanel({
     }
   };
 
+  const handleRestoreRefunded = async (t: any) => {
+    try {
+      setRestoringTicketId(t.id);
+      const res = await fetch("/api/tickets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ticketId: t.id,
+          action: "RESTORE_REFUNDED",
+          actorUserId: currentUser?.id,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast("success", data.message || `♻️ تم إعادة تفعيل الشيك #${t.ticketNumber} للتحصيل لدى الكاشير`);
+        await fetchHistory();
+        if (onRefreshParent) onRefreshParent();
+      } else {
+        toast("error", data.error || "تعذر إعادة تفعيل الشيك");
+      }
+    } catch {
+      toast("error", "تعذر الاتصال بالخادم");
+    } finally {
+      setRestoringTicketId(null);
+    }
+  };
+
   const filtered = tickets.filter((t) => {
     if (statusFilter !== "ALL" && t.status !== statusFilter) return false;
     if (search.trim()) {
@@ -510,7 +540,33 @@ export default function TicketManagePanel({
                     <td className="p-3 text-center">
                       {(() => {
                         if (isRefunded) {
-                          return <span className="text-[10px] text-slate-500 font-bold">مقفل مسترجع</span>;
+                          return (
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              {onViewReceipt && (
+                                <button
+                                  type="button"
+                                  onClick={() => onViewReceipt(t)}
+                                  className="py-1.5 px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10px] font-black cursor-pointer transition"
+                                  title="عرض الشيك كامل"
+                                >
+                                  عرض 🧾
+                                </button>
+                              )}
+                              {isBigFour ? (
+                                <button
+                                  type="button"
+                                  disabled={restoringTicketId === t.id}
+                                  onClick={() => handleRestoreRefunded(t)}
+                                  className="py-1.5 px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/45 text-amber-200 text-[10px] font-black cursor-pointer transition"
+                                  title="إعادة الشيك من مسترجع إلى جاهز للتحصيل لدى الكاشير"
+                                >
+                                  {restoringTicketId === t.id ? "جاري التفعيل..." : "إعادة تفعيل للتحصيل ♻️"}
+                                </button>
+                              ) : (
+                                <span className="text-[10px] text-slate-500 font-bold">مقفل مسترجع</span>
+                              )}
+                            </div>
+                          );
                         }
                         const ticketReq = approvals.find((r) => r.ticketId === t.id);
                         if (!isBigFour && ticketReq?.status === "PENDING") {
@@ -536,7 +592,17 @@ export default function TicketManagePanel({
                         }
                         return (
                           <div className="space-y-1">
-                            <div className="flex items-center justify-center gap-1.5">
+                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                              {onViewReceipt && (
+                                <button
+                                  type="button"
+                                  onClick={() => onViewReceipt(t)}
+                                  className="py-1.5 px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-black cursor-pointer"
+                                  title="عرض الشيك كامل"
+                                >
+                                  عرض 🧾
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => openEditModal(t)}
